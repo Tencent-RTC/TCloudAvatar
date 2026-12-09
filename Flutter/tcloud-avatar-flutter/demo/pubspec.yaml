@@ -1,0 +1,29 @@
+name: tcloud_avatar_example
+description: 数字人 Avatar Flutter SDK 端到端示例
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 演示用：本地生成 UserSig（HMAC-SHA256），等价 Android demo 的 GenerateTestUserSig
+  crypto: ^3.0.5
+  # 运行时权限：权限属于业务层，SDK 不提供权限 API
+  permission_handler: ^11.3.1
+  # tcloud_avatar 1.4.1 的实时层直接基于 tencent_rtc_sdk 渲染/推流，
+  # 本地摄像头预览也由业务层用它实现，所以显式声明（与包内约束一致）。
+  tencent_rtc_sdk: ^13.6.0
+  tcloud_avatar:
+    # 本地路径依赖：与仓库内 packages/ 下的 SDK 保持同步
+    path: ../sdk/tcloud_avatar
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true

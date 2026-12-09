@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">数字人 Demo</string>
+
+    <string name="hint_appid">SDKAppID</string>
+    <string name="hint_secret">SecretKey（仅本地签名用）</string>
+    <string name="hint_persona">人设（数字人的性格与说话方式）</string>
+    <string name="hint_image">形象图公网 URL</string>
+    <string name="hint_voice">音色 ID（留空 = 推荐音色）</string>
+    <string name="hint_command">要播报 / 对话 / 执行动作的文本</string>
+
+    <string name="btn_start">开始</string>
+    <string name="btn_stop">结束</string>
+    <string name="btn_speak">播报</string>
+    <string name="btn_text">对话</string>
+    <string name="btn_action">动作</string>
+    <string name="btn_interrupt">打断</string>
+
+    <string name="toast_permission_required">需要麦克风权限才能和数字人对话</string>
+    <string name="toast_permission_missing">还没有权限</string>
+    <string name="toast_credentials_required">先填 SDKAppID、SecretKey、人设与形象图 URL</string>
+    <string name="toast_command_required">先输入一段文本</string>
+    <string name="toast_not_live">任务还没开播</string>
+
+    <string name="log_create_failed">创建失败：参数非法</string>
+    <string name="log_state">状态：%1$s%2$s</string>
+    <string name="log_sdk_error">onError: %1$s（code=%2$d retryable=%3$b）</string>
+    <string name="log_sdk_line">[sdk] %1$s</string>
+    <string name="log_task_live">任务已开播；进房 room=%1$s user=%2$s</string>
+    <string name="log_join_failed">创建响应里没有可用的进房信息</string>
+    <string name="log_enter_room_success">进房成功</string>
+    <string name="log_enter_room_failed">进房失败 result=%1$d</string>
+    <string name="log_remote_video">远端视频可用：%1$s</string>
+    <string name="log_remote_video_gone">远端视频已消失：%1$s</string>
+    <string name="log_trtc_error">TRTC 错误 %1$d %2$s</string>
+    <string name="log_stop_requested">已发出结束请求</string>
+    <string name="log_ended">已结束（原因=%1$s）</string>
+    <string name="log_update_result">%1$s → %2$s</string>
+    <string name="log_provider_hint">提示：播报需要 doubao；对话需要 qwen_omni。</string>
+    <string name="overlay_state">状态：%1$s\n房间：%2$s</string>
+
+    <string name="app_subtitle">实时数字人 · 控制面与 RTC 演示</string>
+    <string name="label_config">连接配置</string>
+    <string name="btn_expand">展开</string>
+    <string name="btn_collapse">收起</string>
+    <string name="label_provider">语音模型</string>
+    <string name="hint_provider_caption">播报仅 doubao · 对话仅 qwen_omni</string>
+    <string name="placeholder_waiting">等待数字人画面…</string>
+    <string name="placeholder_connecting">正在连接数字人…</string>
+    <string name="state_idle">idle</string>
+    <string name="room_empty">room: -</string>
+    <string name="room_format">room: %1$s</string>
+    <string name="label_actions">对话控制</string>
+    <string name="default_command">大家好，欢迎来到直播间</string>
+    <string name="btn_mic">静音</string>
+    <string name="btn_camera">打开摄像头</string>
+    <string name="btn_camera_off">关闭摄像头</string>
+    <string name="btn_mic_unmute">取消静音</string>
+</resources>

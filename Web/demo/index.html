@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="数字人 Avatar · SDK 验证页">数字人 Avatar · SDK 验证页</title>
+    <script src="https://unpkg.com/trtc-sdk-v5/trtc.js"></script>
+    <style>
+      :root {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        background: #f5f6f8;
+        color: #1f2933;
+      }
+      main {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      /* 右上角的语言切换条 */
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+      .toolbar label {
+        margin: 0;
+      }
+      .toolbar select {
+        width: auto;
+        min-width: 110px;
+        padding: 6px 10px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 6px;
+      }
+      .hint {
+        margin: 0 0 18px;
+        color: #667085;
+        line-height: 1.6;
+        font-size: 13px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #d0d5dd;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+      }
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      input,
+      select,
+      textarea,
+      button {
+        box-sizing: border-box;
+        width: 100%;
+        border: 1px solid #d0d5dd;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font: inherit;
+      }
+      textarea {
+        min-height: 62px;
+        resize: vertical;
+      }
+      button {
+        cursor: pointer;
+        border-color: #155eef;
+        background: #155eef;
+        color: #fff;
+        font-weight: 700;
+      }
+      button.secondary {
+        border-color: #667085;
+        background: #667085;
+      }
+      button.danger {
+        border-color: #d92d20;
+        background: #d92d20;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .status-row {
+        display: flex;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        background: #eef4ff;
+        color: #155eef;
+      }
+      .pill.ok {
+        background: #ecfdf3;
+        color: #027a48;
+      }
+      .pill.warn {
+        background: #fff8e6;
+        color: #b54708;
+      }
+      #stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 9 / 16;
+        max-height: 62vh;
+        background: #101828;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      #stage > div {
+        width: 100%;
+        height: 100%;
+      }
+      #stage video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain !important;
+        display: block;
+      }
+      #unmuteBtn {
+        display: none;
+        margin-top: 8px;
+        width: auto;
+        padding: 6px 12px;
+      }
+      .stage-wrap {
+        position: relative;
+      }
+      .stage-controls {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 12px;
+        z-index: 2;
+      }
+      button.round-btn {
+        width: 56px;
+        height: 56px;
+        padding: 0;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        background: rgba(16, 24, 40, 0.72);
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(6px);
+      }
+      button.round-btn.muted {
+        background: #d92d20;
+        border-color: #f97066;
+      }
+      button.round-btn.camera-on {
+        box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.85), 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      button.round-btn:disabled {
+        opacity: 0.45;
+      }
+      .mic-slash {
+        display: none;
+      }
+      button.round-btn.muted .mic-slash {
+        display: block;
+      }
+      .camera-slash {
+        display: block;
+      }
+      button.round-btn.camera-on .camera-slash {
+        display: none;
+      }
+      #localCameraView {
+        display: none;
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 96px;
+        height: 128px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        background: #000;
+        z-index: 2;
+      }
+      #localCameraView.on {
+        display: block;
+      }
+      #localCameraView video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      pre {
+        min-height: 180px;
+        max-height: 300px;
+        overflow: auto;
+        margin: 12px 0 0;
+        border-radius: 10px;
+        background: #101828;
+        color: #d0d5dd;
+        padding: 12px;
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .section-title {
+        margin: 16px 0 6px;
+        font-size: 15px;
+      }
+      .field-hint {
+        margin-top: 3px;
+        color: #667085;
+        font-size: 12px;
+      }
+      .danger-label {
+        color: #d92d20;
+        font-weight: 700;
+      }
+      .danger-hint {
+        color: #d92d20;
+        font-weight: 600;
+      }
+      #secret {
+        border-color: #f04438;
+        box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.12);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="toolbar">
+        <label for="langSwitch" data-i18n="界面语言">界面语言</label>
+        <select id="langSwitch">
+          <option value="zh">中文</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <h1 data-i18n="数字人 Avatar · SDK 验证页">数字人 Avatar · SDK 验证页</h1>
+      <p class="hint" data-i18n="接入流程：createAvatarClient 创建客户端 → 挂监听并 start() → 收到 ACTIVE 后可下发指令 / 闭麦 → stop() 结束。房间与进房凭证由服务端下发；AppId / UserId / userSig 仅用于控制面鉴权。">
+        接入流程：createAvatarClient 创建客户端 → 挂监听并 start() →
+        收到 ACTIVE 后可下发指令 / 闭麦 → stop() 结束。
+        房间与进房凭证由服务端下发；AppId / UserId / userSig 仅用于控制面鉴权。
+      </p>
+
+      <div class="layout">
+        <section class="card">
+          <label for="appId">AppId</label>
+          <input id="appId" placeholder="1400000000" autocomplete="off" />
+
+          <label for="secret" class="danger-label" data-i18n="Secret（仅本地验证，禁止用于生产）">Secret（仅本地验证，禁止用于生产）</label>
+          <input id="secret" type="password" placeholder="TRTC SDK SecretKey（仅本页本地签名）" data-i18n-placeholder="TRTC SDK SecretKey（仅本页本地签名）" autocomplete="off" />
+          <div class="field-hint danger-hint" data-i18n="⚠️ 生产环境必须由业务服务器签发 userSig，禁止把 Secret 放进浏览器。">⚠️ 生产环境必须由业务服务器签发 userSig，禁止把 Secret 放进浏览器。</div>
+
+          <label for="userId">UserId</label>
+          <input id="userId" placeholder="user_001" autocomplete="off" />
+
+          <label for="region" data-i18n="服务区域">服务区域</label>
+          <select id="region">
+            <option value="0" data-i18n="中国大陆（默认）">中国大陆（默认）</option>
+            <option value="1" data-i18n="全球（海外）">全球（海外）</option>
+          </select>
+          <div class="field-hint" data-i18n="海外客户必须显式切换为「全球」；不切换会走中国大陆后端。">海外客户必须显式切换为「全球」；不切换会走中国大陆后端。</div>
+
+          <label for="resolution">Resolution</label>
+          <select id="resolution">
+            <option value="720p">720p</option>
+            <option value="1080p">1080p</option>
+            <option value="2k">2k</option>
+          </select>
+
+          <label for="moderation" data-i18n="Moderation（内容审核）">Moderation（内容审核）</label>
+          <select id="moderation">
+            <option value="strict" data-i18n="strict（严格审核，默认）">strict（严格审核，默认）</option>
+            <option value="off" data-i18n="off（关闭审核）">off（关闭审核）</option>
+          </select>
+          <div class="field-hint" data-i18n="默认 strict；仅创建时生效，运行中不可修改。">默认 strict；仅创建时生效，运行中不可修改。</div>
+
+          <div class="section-title" data-i18n="数字人">数字人</div>
+          <label for="persona" data-i18n="Persona（必填）">Persona（必填）</label>
+          <textarea id="persona"></textarea>
+
+          <label for="imageUrl" data-i18n="ImageUrl（与 ResourceId 二选一）">ImageUrl（与 ResourceId 二选一）</label>
+          <input id="imageUrl" placeholder="https://example.com/avatar.png" autocomplete="off" />
+
+          <label for="resourceId">ResourceId</label>
+          <input id="resourceId" placeholder="数字人资产 ID" data-i18n-placeholder="数字人资产 ID" autocomplete="off" />
+
+          <label for="welcomeMessage">WelcomeMessage</label>
+          <input id="welcomeMessage" placeholder="热情打招呼" data-i18n-placeholder="热情打招呼" autocomplete="off" />
+
+          <div class="section-title" data-i18n="语音">语音</div>
+          <label for="ttsModel" data-i18n="语音模型（创建后不可改）">语音模型（创建后不可改）</label>
+          <select id="ttsModel">
+            <option value="qwen_omni" selected data-i18n="qwen_omni（支持对话，默认）">qwen_omni（支持对话，默认）</option>
+            <option value="doubao" data-i18n="doubao（支持播报）">doubao（支持播报）</option>
+          </select>
+          <div class="field-hint" id="modelHint" data-i18n="指令能力受语音模型约束：对话仅 qwen_omni，播报仅 doubao；动作/打断两者皆可。">
+            指令能力受语音模型约束：对话仅 qwen_omni，播报仅 doubao；动作/打断两者皆可。
+          </div>
+
+          <label for="voiceId">VoiceId</label>
+          <input id="voiceId" placeholder="留空 = 示例推荐音色（doubao: Vivi 2.0 / qwen_omni: Tina）" data-i18n-placeholder="留空 = 示例推荐音色（doubao: Vivi 2.0 / qwen_omni: Tina）" autocomplete="off" />
+
+          <div class="row">
+            <button id="startBtn" data-i18n="创建并连接">创建并连接</button>
+            <button id="stopBtn" class="danger" disabled data-i18n="停止">停止</button>
+          </div>
+          <button id="clearBtn" class="secondary" style="margin-top: 8px" data-i18n="清空日志">清空日志</button>
+
+          <div class="status-row">
+            <span id="state" class="pill warn">idle</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-title" data-i18n="数字人画面">数字人画面</div>
+          <div class="stage-wrap">
+            <div id="stage"></div>
+            <div id="localCameraView"></div>
+            <div class="stage-controls">
+              <button id="micBtn" class="round-btn" type="button" disabled title="闭麦" aria-label="闭麦" data-i18n-title="闭麦" data-i18n-aria-label="闭麦">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="10" rx="3"></rect>
+                  <path d="M5 11a7 7 0 0 0 14 0"></path>
+                  <line x1="12" y1="18" x2="12" y2="21"></line>
+                  <line x1="8.5" y1="21" x2="15.5" y2="21"></line>
+                  <line class="mic-slash" x1="4" y1="4" x2="20" y2="20"></line>
+                </svg>
+              </button>
+              <button id="cameraBtn" class="round-btn" type="button" disabled title="打开摄像头" aria-label="打开摄像头" data-i18n-title="打开摄像头" data-i18n-aria-label="打开摄像头">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="6" width="12" height="12" rx="2"></rect>
+                  <path d="M15 10l5-3v10l-5-3z"></path>
+                  <line class="camera-slash" x1="4" y1="4" x2="20" y2="20"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button id="unmuteBtn" class="secondary" data-i18n="▶ 点击开启声音">▶ 点击开启声音</button>
+
+          <div class="section-title" data-i18n="运行时控制（ModifyAvatarEffect）">运行时控制（ModifyAvatarEffect）</div>
+          <label for="textInput" data-i18n="文本">文本</label>
+          <input id="textInput" placeholder="对话内容（qwen_omni）或播报内容（doubao）" data-i18n-placeholder="对话内容（qwen_omni）或播报内容（doubao）" />
+          <div class="row">
+            <button id="sendTextBtn" class="secondary" disabled data-i18n="发送对话">发送对话</button>
+            <button id="speakBtn" class="secondary" disabled data-i18n="指定播报">指定播报</button>
+          </div>
+          <p class="hint" id="commandHint" style="margin: 8px 0 0"></p>
+          <div class="row">
+            <input id="actionPrompt" placeholder="动作描述，如：向观众挥手" data-i18n-placeholder="动作描述，如：向观众挥手" />
+            <button id="actionBtn" class="secondary" disabled data-i18n="触发动作">触发动作</button>
+          </div>
+          <button id="interruptBtn" class="secondary" style="margin-top: 8px" disabled data-i18n="打断当前输出">打断当前输出</button>
+
+          <pre id="log"></pre>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="./app.bundle.js"></script>
+  </body>
+</html>

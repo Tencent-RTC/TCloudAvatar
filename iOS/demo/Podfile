@@ -1,0 +1,8 @@
+platform :ios, '12.0'
+
+target 'Demo' do
+  use_frameworks!
+
+  # ⚠️ TRTC 不在 CocoaPods 官方源上，按腾讯云给的 podspec 地址引
+  pod 'TXLiteAVSDK_TRTC', :podspec => 'https://liteav.sdk.qcloud.com/pod/liteavsdkspec/TXLiteAVSDK_TRTC.podspec'
+end
