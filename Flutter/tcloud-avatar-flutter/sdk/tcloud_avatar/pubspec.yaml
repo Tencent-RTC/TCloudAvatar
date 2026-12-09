@@ -1,0 +1,28 @@
+name: tcloud_avatar
+description: Tencent Cloud Avatar (数字人) SDK for Flutter — control plane plus one-stop 1:1 realtime calls.
+version: 1.4.1
+publish_to: none
+homepage: https://cloud.tencent.com/
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tencent_rtc_sdk: ^13.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.tencent.cloudavatar.flutter
+        pluginClass: TCloudAvatarPlugin
+      ios:
+        pluginClass: TCloudAvatarPlugin

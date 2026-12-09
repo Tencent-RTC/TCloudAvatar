@@ -1,0 +1,523 @@
+# 数字人 Avatar Web SDK 接口文档
+
+
+> 最近更新时间：2026-11-26
+> SDK 版本：1.4.1
+> 适用平台：Web（浏览器）
+
+## 1. 概述
+
+数字人 Avatar Web SDK（`tcloud-avatar-web`）封装数字人任务的完整生命周期：创建任务、等待开播、加入实时音视频房间、订阅数字人音视频、保活、文本驱动和结束任务。
+
+本文档介绍 SDK 的对外接口、参数、返回值、状态与错误码。接入流程与注意事项请参见《集成文档》。
+
+## 2. 接口概览
+
+| 接口 / 对象 | 说明 |
+|---|---|
+| `TCloudAvatar.createAvatarClient(options)` | 创建客户端 |
+| `client.start()` | 启动任务 |
+| `client.setOnStateChangeListener(fn)` | 设置状态监听 |
+| `client.setOnErrorListener(fn)` | 设置错误监听 |
+| `client.setOnAutoplayBlockedListener(fn)` | 设置自动播放被拦截监听 |
+| `client.setLogger(fn)` | 设置诊断日志 |
+| `client.updateSession()` / `updatePersona()` / `updateVoice()` | 更新会话配置 |
+| `client.switchAvatar()` / `resetPose()` | 切换形象与复位 |
+| `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动数字人 |
+| `client.setMicrophoneMuted()` / `isMicrophoneMuted()` | 控制本地麦克风上行 |
+| `client.setCameraEnabled()` / `isCameraEnabled()` | 控制本地摄像头（默认关闭） |
+| `client.getJoinInfo()` | 获取进房信息（`ACTIVE` 后可用） |
+| `client.stop()` | 结束任务并停止计费 |
+
+### 2.1 导出项
+
+| 导出项 | 类型 | 说明 |
+|---|---|---|
+| `TCloudAvatar` | class | 入口类（`TCloudAvatar.createAvatarClient(options)`），见第 3 节 |
+| `TCloudAvatarOptions` | class | 创建参数，见 3.2.1 |
+| `TCloudAvatarRtcInfo` | class | 鉴权与身份信息，见 3.2.2 |
+| `TCloudAvatarClient` | class | 客户端，见第 4 节 |
+| `TCloudAvatarTaskState` | object | 任务状态枚举，见 5.1 |
+| `TCloudAvatarUpdateResult` | object | 指令受理结果枚举，见 5.2 |
+| `TCloudAvatarErrorCode` | object | 错误码枚举，见 5.3 |
+| `TCloudAvatarVideoFit` | object | 画面填充方式枚举，见 5.4 |
+| `TCloudAvatarModerationLevel` | object | 内容审核策略枚举，见 5.7 |
+| `TCloudAvatarRegion` | object | 服务区域枚举，见 3.2.1 |
+| `TCloudAvatarError` | class | 错误对象，见 5.6 |
+| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | string[] / object | 受支持的取值，见 5.5 |
+| `TCloudAvatarTaskStateName` / `TCloudAvatarUpdateResultName` / `TCloudAvatarErrorCodeName` / `TCloudAvatarModerationLevelName` / `TCloudAvatarRegionName` | function | 数值枚举转名称，见 5.5 / 5.7 |
+| `TCloudAvatarTtsModel` / `TCloudAvatarResolution` / `TCloudAvatarEndReason` | object | 枚举，成员值即接口取值，见 5.5 |
+
+## 3. 初始化
+
+### 3.1 引入
+
+```js
+import {
+  TCloudAvatar,
+  TCloudAvatarOptions,
+  TCloudAvatarRtcInfo,
+  TCloudAvatarTaskState,
+  TCloudAvatarUpdateResult,
+  TCloudAvatarError,
+  TCloudAvatarErrorCode,
+} from 'tcloud-avatar-web'
+```
+
+### 3.2 TCloudAvatar.createAvatarClient(options)
+
+创建数字人客户端。
+
+该接口同步返回 `TCloudAvatarClient` 实例，此时客户端状态为 `TCloudAvatarTaskState.IDLE`。创建接口仅完成参数校验与对象初始化，不发起网络请求；调用 `client.start()` 后才开始创建任务。
+
+`options` 必须是 `TCloudAvatarOptions` 实例，`options.rtcInfo` 必须是 `TCloudAvatarRtcInfo` 实例；传入普通对象会抛出 `TypeError`。参数不合法时同步抛出 `TCloudAvatarError`，错误码为 `INVALID_REQUEST`。
+
+#### 3.2.1 TCloudAvatarOptions
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 控制面鉴权与身份信息，见 3.2.2 |
+| `persona` | string | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
+| `resourceId` | string | 二选一 | 已生成数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
+| `imageUrl` | string | 二选一 | 数字人形象图地址，需为公网可访问的 `http(s)` 地址 |
+| `welcomeMessage` | string | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
+| `ttsModel` | number | 是 | 语音模型，取值 `TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`）；创建后不可修改 |
+| `voiceId` | string | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
+| `voiceResourceId` | string | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
+| `llmTemperature` | number | 否 | 采样温度，取值范围 `[0, 2)` |
+| `llmMaxTokens` | number | 否 | 单轮回复最大 token 数，取值范围 `[1, 65536]` |
+| `resolution` | string | 否 | 分辨率，取值 `TCloudAvatarResolution.P720`（默认）/ `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
+| `trtcSdk` | object | 否 | Web 专用：实时音视频 SDK **模块**（默认导出对象，不是引擎实例）；设置 `videoContainer` 时必填（或使用全局 `window.TRTC`） |
+| `videoContainer` | Element / string | 否 | Web 专用：数字人画面容器（元素或其 id）。**设置后启用内置房间层**（进房、订阅、渲染、音频播放、自动开麦）；省略时保持纯控制面，不接触实时链路 |
+| `cameraContainer` | Element / string | 否 | Web 专用：本地摄像头预览容器；仅在设置 `videoContainer` 时生效，省略时只发布、不显示本地小窗 |
+| `videoFit` | number | 否 | 画面填充方式，取值 `TCloudAvatarVideoFit.FIT`（默认）/ `COVER` / `FILL`，见 5.4 |
+| `moderation` | number | 否 | 内容审核策略，取值 `TCloudAvatarModerationLevel.STRICT` / `OFF`；默认 `STRICT`，见 5.7 |
+| `region` | number | 否 | 服务区域，取值 `TCloudAvatarRegion.CN`（默认）/ `GLOBAL`，见下方 |
+
+`resourceId` 与 `imageUrl` 必须且只能填写一个。所有字段均可通过构造参数或同名 setter 设置，setter 返回 options 本身，支持链式调用。
+
+**`region` 取值**
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarRegion.CN` | `0` | 中国大陆（默认） |
+| `TCloudAvatarRegion.GLOBAL` | `1` | 全球 |
+
+海外业务**必须显式设置** `TCloudAvatarRegion.GLOBAL`；不设置会走中国大陆后端。
+
+#### 3.2.2 TCloudAvatarRtcInfo
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `appId` | string | 是 | 实时音视频应用的 SDKAppID |
+| `userId` | string | 是 | 控制面鉴权身份，1~32 个字符，仅支持字母、数字、下划线、连字符 |
+| `userSig` | string | 条件必填 | 控制面鉴权签名；未提供 `userSigProvider` 时必填 |
+| `userSigProvider` | function | 条件必填 | 签名获取函数，格式为 `(userId: string) => string`；每次请求前调用，提供后 `userSig` 可省略 |
+
+所有字段均可通过构造参数或同名 setter 设置。
+
+#### 3.2.3 返回参数
+
+| 类型 | 说明 |
+|---|---|
+| `TCloudAvatarClient` | 数字人客户端，接口见第 4 节 |
+
+#### 3.2.4 示例
+
+```js
+import {
+  TCloudAvatar,
+  TCloudAvatarOptions,
+  TCloudAvatarRtcInfo,
+  TCloudAvatarTaskState,
+  TCloudAvatarTtsModel,
+  TCloudAvatarVideoFit,
+} from 'tcloud-avatar-web'
+
+const options = new TCloudAvatarOptions({
+  rtcInfo: new TCloudAvatarRtcInfo({
+    appId: '1400000000',
+    userId: 'user_001',
+    userSig: '<控制面鉴权签名>',
+  }),
+  persona: '你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。',
+  imageUrl: 'https://example.com/avatar.png',
+  welcomeMessage: '热情打招呼',
+  ttsModel: TCloudAvatarTtsModel.DOUBAO,
+  trtcSdk: window.TRTC,
+  videoContainer: document.querySelector('#stage'),
+  videoFit: TCloudAvatarVideoFit.FIT,
+})
+
+const client = TCloudAvatar.createAvatarClient(options)
+
+client.setOnStateChangeListener((state) => {
+  if (state === TCloudAvatarTaskState.ACTIVE) {
+    // 已开播，可以下发指令；进房随后异步完成
+  }
+})
+client.setOnErrorListener((message, error) => {
+  console.error(message, error.code)
+})
+client.start()
+```
+
+## 4. 客户端接口
+
+指令方法（`updateSession`、`updatePersona`、`updateVoice`、`switchAvatar`、`resetPose`、`sendText`、`speak`、`action`、`interrupt`）遵循统一的返回规则：
+
+- 任务未开播：返回 `TCloudAvatarUpdateResult.NOT_READY`；
+- 任务已结束：返回 `TCloudAvatarUpdateResult.RELEASED`；
+- 本地校验未通过：返回 `TCloudAvatarUpdateResult.REJECTED`；
+- 其余情况：返回 `TCloudAvatarUpdateResult.ACCEPTED`，仅表示指令已下发，不代表服务端已执行。
+
+### 4.1 启动与监听
+
+#### start()
+
+启动任务：创建数字人任务、轮询至开播，并加入实时音视频房间、开启麦克风上行。
+
+- 参数：无。
+- 返回：`TCloudAvatarClient`。
+- 重复调用无副作用。
+- 任务开播以 `setOnStateChangeListener` 收到 `TCloudAvatarTaskState.ACTIVE` 为标志。
+
+#### setOnStateChangeListener(fn)
+
+设置任务状态监听。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `fn` | function | 是 | 回调函数，格式为 `(state: TCloudAvatarTaskState, info?: { endReason: string }) => void`。`state` 为 `ENDED` 时，`info.endReason` 为结束原因；其他状态 `info` 为 `undefined` |
+
+返回：`TCloudAvatarClient`。
+
+#### setOnErrorListener(fn)
+
+设置错误监听。参数校验通过后，创建期与运行期的错误均通过该回调上报。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `fn` | function | 是 | 回调函数，格式为 `(message: string, error: TCloudAvatarError) => void` |
+
+返回：`TCloudAvatarClient`。
+
+#### setOnAutoplayBlockedListener(fn)
+
+设置自动播放被浏览器拦截时的监听（Web 专用）。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `fn` | function | 是 | 回调函数，格式为 `(info: { userId: string, mediaType: 'audio' \| 'video' \| 'screen', resume: () => void }) => void`。需在用户手势中调用 `resume()` 恢复播放 |
+
+返回：`TCloudAvatarClient`。
+
+#### setLogger(fn)
+
+设置诊断日志回调。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `fn` | function | 是 | 回调函数，格式为 `(message: string) => void` |
+
+返回：`TCloudAvatarClient`。
+
+> 日志是一行纯文本；任务身份只出现在 `Task created: taskId=…` 那一行，其余日志不加前缀。
+
+### 4.2 只读属性与读取方法
+
+| 方法 / 属性 | 类型 | 说明 |
+|---|---|---|
+| `getTaskId()` / `taskId` | string | 任务号，不透明字符串，仅用于透传与问题定位。创建接口响应到达前为空串 |
+| `getRemainingSeconds()` / `remainingSeconds` | number | 任务剩余时长（秒）。开播前为 `0`，不代表无时长限制 |
+| `getJoinInfo()` / `joinInfo` | object \| null | 进房信息，`ACTIVE` 后一定可用，此前为 `null`。字段见下方 |
+
+**进房信息字段**
+
+| 字段 | 说明 |
+|---|---|
+| `appId` | 音视频应用 ID |
+| `channelId` | 房间/频道标识 |
+| `userId` | 客户端进房身份 |
+| `token` | 进房凭证 |
+| `tokenExpireAt` | 凭证过期时间（Unix 秒）；`0` 表示未给出 |
+
+设置 `videoContainer` 时 SDK 已使用该信息进房，`joinInfo` 仅用于排障，不要重复进房；
+不设置 `videoContainer` 时它是控制面与实时链路之间的交接点。
+
+状态与结束原因通过 `setOnStateChangeListener` 获取（`ENDED` 时的 `info.endReason`），错误通过 `setOnErrorListener` 获取。需要展示时请在回调中保存最新值。
+
+### 4.3 会话配置
+
+#### updateSession(options)
+
+更新会话配置，可一次下发多个字段。至少需要传入一个字段，否则返回 `TCloudAvatarUpdateResult.REJECTED`。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `options.persona` | string | 否 | 新人设，最长 5,000 个 UTF-8 字符 |
+| `options.voiceId` | string | 否 | 新预设音色名称（平台内置音色库） |
+| `options.voiceResourceId` | string | 否 | 新克隆音色 ID；与 `voiceId` 二选一 |
+| `options.llmConfig` | object | 否 | 大模型配置：`temperature` / `maxTokens` |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### updatePersona(persona)
+
+修改人设，等价于 `updateSession({ persona })`。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `persona` | string | 是 | 新人设，最长 5,000 个 UTF-8 字符 |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### updateVoice(voiceId)
+
+切换预设音色，等价于 `updateSession({ voiceId })`。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `voiceId` | string | 是 | 新预设音色名称（平台内置音色库） |
+
+返回：`TCloudAvatarUpdateResult`。
+
+### 4.4 形象
+
+#### switchAvatar(options)
+
+切换数字人形象。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `options.resourceId` | string | 是 | 目标数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
+| `options.videos` | string[] | 是 | 转场视频地址列表，1~10 个，需为 `http(s)` 地址 |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### resetPose()
+
+将数字人复位到闭口静息态。
+
+- 参数：无。
+- 返回：`TCloudAvatarUpdateResult`。
+
+### 4.5 语音驱动
+
+#### sendText(text, options)
+
+发送对话文本并触发数字人回复。仅 `ttsModel` 为 `TCloudAvatarTtsModel.QWEN_OMNI` 时支持。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `text` | string | 是 | 对话文本，不可为空 |
+| `options.action` | boolean | 否 | 是否同时触发动作，默认 `true` |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### speak(text)
+
+指定文本播报。仅 `ttsModel` 为 `TCloudAvatarTtsModel.DOUBAO` 时支持。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `text` | string | 是 | 播报文本，不可为空 |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### action(prompt)
+
+触发数字人动作。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `prompt` | string | 是 | 动作描述，不可为空 |
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### interrupt()
+
+打断数字人当前输出。
+
+- 参数：无。
+- 返回：`TCloudAvatarUpdateResult`。
+
+### 4.6 本地麦克风
+
+进入房间后 SDK 会**自动开启麦克风上行**（数字人需要听到用户）。首次会触发浏览器的麦克风授权。
+
+> `ACTIVE` 表示已开播；进房与自动开麦随后异步完成。以 `isMicrophoneMuted()` 或 `onError` 的结果为准。
+
+> ⚠️ 进房使用的凭证必须允许发布（主播权限）；权限不足或用户拒绝授权时，自动开麦会失败，但**任务与订阅仍然可用**，错误通过 `setOnErrorListener` 上报。
+
+#### setMicrophoneMuted(muted)
+
+设置本地麦克风是否静音。**只停止上行，不释放采集设备**。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `muted` | boolean | 是 | `true` 闭麦；`false` 恢复上行 |
+
+返回：`Promise<TCloudAvatarClient>`。
+
+- 仅在任务状态为 `ACTIVE` 后可调用，否则 reject（`INVALID_REQUEST`）。
+- 自动开麦失败后，可调用 `setMicrophoneMuted(false)` 重新尝试开麦（例如用户授权后）。
+- 关闭上行失败时 reject，错误码为 `SERVICE_UNAVAILABLE`。
+
+#### isMicrophoneMuted()
+
+返回当前本地麦克风是否静音。未开麦（包括自动开麦失败）时返回 `true`。
+
+### 4.7 本地摄像头
+
+摄像头**默认关闭**。开启后会发布到房间，用于和数字人做视频交互；第一次开启会触发浏览器的摄像头授权。
+本地预览渲染到 `cameraContainer`；未提供该容器时只发布、不显示本地小窗。
+
+> ⚠️ 与麦克风一样，进房凭证必须允许发布；权限不足或用户拒绝授权时，开启会 reject，但任务不受影响。
+
+#### setCameraEnabled(enabled)
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `enabled` | boolean | 是 | `true` 开启；`false` 关闭 |
+
+返回：`Promise<TCloudAvatarClient>`。
+
+- 仅在任务状态为 `ACTIVE` 后可调用，否则 reject（`INVALID_REQUEST`）。
+- 开启流程：先探测摄像头权限（拿到流后立即释放），再以 640×360 @24fps 启动本地视频并发布。
+- 权限被拒时 reject，`message` 为 `Camera permission denied`，错误码为 `SERVICE_UNAVAILABLE`。
+- 关闭时先取消发布，再停止采集/预览。
+
+#### isCameraEnabled()
+
+当前本地摄像头是否已开启（采集 + 发布）。
+
+### 4.8 结束任务
+
+#### stop()
+
+结束任务并停止计费。该接口幂等，可重复调用。
+
+- 参数：无。
+- 返回值：无。
+- 结束以 `setOnStateChangeListener` 收到 `TCloudAvatarTaskState.ENDED` 为准。
+
+## 5. 枚举与数据结构
+
+### 5.1 TCloudAvatarTaskState
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarTaskState.IDLE` | `0` | 未开始 |
+| `TCloudAvatarTaskState.CREATING` | `1` | 创建请求进行中 |
+| `TCloudAvatarTaskState.INITIALIZING` | `2` | 任务已创建，等待开播 |
+| `TCloudAvatarTaskState.ACTIVE` | `3` | 已开播，计费中 |
+| `TCloudAvatarTaskState.ENDING` | `4` | 正在结束 |
+| `TCloudAvatarTaskState.ENDED` | `5` | 已结束 |
+| `TCloudAvatarTaskState.FAILED` | `6` | 已失败 |
+
+### 5.2 TCloudAvatarUpdateResult
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarUpdateResult.ACCEPTED` | `0` | 指令已下发。不代表服务端已执行 |
+| `TCloudAvatarUpdateResult.NOT_READY` | `1` | 任务尚未开播，请稍后重试 |
+| `TCloudAvatarUpdateResult.REJECTED` | `2` | 本地校验未通过（参数不合法，或当前语音模型不支持该指令） |
+| `TCloudAvatarUpdateResult.RELEASED` | `3` | 任务已结束 |
+
+### 5.3 TCloudAvatarErrorCode
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarErrorCode.SERVICE_UNAVAILABLE` | `0` | 服务不可用或发生未识别错误 |
+| `TCloudAvatarErrorCode.SIGNATURE_INVALID` | `1` | 鉴权失败 |
+| `TCloudAvatarErrorCode.INVALID_REQUEST` | `2` | 请求参数不合法 |
+| `TCloudAvatarErrorCode.CONCURRENCY_LIMIT` | `3` | 并发任务数超限 |
+| `TCloudAvatarErrorCode.RESOURCE_UNAVAILABLE` | `4` | 任务资源不可用，或任务在开播前结束 |
+| `TCloudAvatarErrorCode.SESSION_NOT_FOUND` | `5` | 任务不存在或已结束 |
+
+### 5.4 TCloudAvatarVideoFit
+
+画面在容器内的填充方式。只影响渲染，不改变数字人输出分辨率。
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarVideoFit.FIT` | `0` | 保持比例完整显示，可能留边（默认） |
+| `TCloudAvatarVideoFit.COVER` | `1` | 保持比例填满容器，可能裁切 |
+| `TCloudAvatarVideoFit.FILL` | `2` | 拉伸填满容器，可能变形 |
+
+### 5.5 辅助常量
+
+| 导出项 | 类型 | 说明 |
+|---|---|---|
+| `TCloudAvatarTtsModel` | object | 语音模型：`QWEN_OMNI`（`0`）/ `DOUBAO`（`1`） |
+| `TCloudAvatarResolution` | object | 分辨率：`P720` / `P1080` / `P2K` |
+| `TCloudAvatarEndReason` | object | 结束原因，见 5.6 |
+| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | 受支持取值的集合 | 用于遍历/校验 |
+| `TCloudAvatarTaskStateName(state)` | function | 状态数值转状态名 |
+| `TCloudAvatarUpdateResultName(result)` | function | 指令结果数值转名称 |
+| `TCloudAvatarErrorCodeName(code)` | function | 错误码数值转名称 |
+
+### 5.6 结束原因（endReason）
+
+本版本服务端**不返回**结束原因。仅当调用方主动调用 `stop()` 时，`endReason` 为 `user_end`；其余结束（到期、断线等）`endReason` 为空串。枚举 `TCloudAvatarEndReason` 中其余取值为预留，当前不会出现。
+
+### 5.7 TCloudAvatarModerationLevel
+
+数字人内容审核策略。数值只用于对外 API，请求时由 SDK 转换为服务端识别的取值。
+
+| 枚举成员 | 数值 | 说明 |
+|---|---|---|
+| `TCloudAvatarModerationLevel.STRICT` | `0` | 严格审核（默认） |
+| `TCloudAvatarModerationLevel.OFF` | `1` | 关闭审核 |
+
+**默认 `STRICT`**：不设置时也按 `strict` 下发，保证策略确定。
+
+### 5.8 TCloudAvatarError
+
+错误对象，作为 `setOnErrorListener` 的第二个参数传入。
+
+| 属性 | 类型 | 说明 |
+|---|---|---|
+| `code` | `TCloudAvatarErrorCode` | 错误码，见 5.3 |
+| `message` | string | 错误描述，可直接写入日志 |
+| `detail` | string | 原始错误信息，仅用于问题定位，不建议展示给终端用户 |
+| `retryable` | boolean | 是否建议重试 |
+
+同时提供 `getCode()` / `getMessage()` / `getDetail()` / `isRetryable()` 方法，返回值与上述属性一致。
+
+## 6. 错误处理
+
+参数校验错误在调用 `TCloudAvatar.createAvatarClient` 时同步抛出；参数校验通过后，创建期与运行期的错误通过 `setOnErrorListener` 上报。
+
+| 错误码 | 数值 | 触发场景 | 建议处理 |
+|---|---|---|---|
+| `INVALID_REQUEST` | `2` | 参数缺失、格式错误、`resourceId` 与 `imageUrl` 冲突、未提供实时音视频 SDK 等 | 检查参数后重试；相同请求无需重试 |
+| `SIGNATURE_INVALID` | `1` | 取不到 `userSig`、签名无效或已过期、进房凭证过期 | 检查 `userSig` / `userSigProvider` 的返回值与有效期 |
+| `SERVICE_UNAVAILABLE` | `0` | 服务不可用、任务创建失败、创建响应信息不完整、实时音视频房间进房失败、麦克风/摄像头开启或控制失败 | 可稍后重试 |
+| `CONCURRENCY_LIMIT` | `3` | 并发任务数超出限制 | 结束部分任务后重试 |
+| `RESOURCE_UNAVAILABLE` | `4` | 任务在开播前结束，或等待开播超时 | 重新创建任务 |
+| `SESSION_NOT_FOUND` | `5` | 任务不存在、已结束或被回收 | 重新创建任务 |
+
+可通过 `error.retryable` 判断是否建议重试。`error.detail` 仅用于排障，不应作为条件判断依据。
+
+## 7. 使用限制与注意事项
+
+1. **音色与语音模型必须匹配。** `doubao`（`TCloudAvatarTtsModel.DOUBAO`）与 `qwen_omni`（`TCloudAvatarTtsModel.QWEN_OMNI`）可用的音色不同。音色不匹配时任务可以创建成功，但不会产生语音，也不会返回错误。`voiceId` 与克隆音色 `voiceResourceId` 至少提供一个；不确定时选一个与模型匹配的音色（示例页留空会自动填入推荐音色）。
+2. **语音模型创建后不可修改。** `ttsModel` 在任务创建时确定，运行期只能修改音色。
+3. **两套凭证不能混用。** 控制面请求使用 `rtcInfo.userId` / `rtcInfo.userSig`；加入房间使用服务端下发的进房信息 `UserId` / `Token` / `ChannelId`：设置 `videoContainer` 时由 SDK 自动使用，否则通过 `getJoinInfo()` 交给接入方。
+4. **保活是任务存续的必要条件。** SDK 在开播后每 5 秒自动发送保活；服务端 30 秒未收到保活会结束任务。
+5. **签名有效期。** `userSig` 有效期短于任务时长时，请使用 `rtcInfo.userSigProvider`，每次请求前返回缓存的最新签名。
+6. **计费时机。** 任务开播（状态变为 `ACTIVE`）后开始计费；调用 `stop()` 或服务端结束任务后停止计费。任务为一次性对象，结束后不能再次启动。
+7. **自动播放策略。** 浏览器可能拦截远端音频自动播放，此时会触发 `setOnAutoplayBlockedListener`；请在用户手势中调用回调参数中的 `resume()`。
+8. **画面与房间层。** 设置 `videoContainer` 时 SDK 进房、渲染画面、播放音频并自动开麦；不设置时保持纯控制面，不接触实时链路，进房信息通过 `getJoinInfo()` 取得。填充方式由 `videoFit` 控制，默认 `FIT`（完整显示）。
+
+## 8. 更新历史
+
+| 版本 | 更新时间 | 更新说明 |
+|---|---|---|
+| 1.4.1 | 2026-11-26 | 实时链路门控与 Android / iOS 对齐：设置 `videoContainer` 时才启用内置房间层（进房、订阅、渲染、音频播放、自动开麦）；不设置时保持纯控制面，不再自动进房、播放音频或开启麦克风。新增 `client.joinInfo` / `getJoinInfo()`。 |
+| 1.4.0 | 2026-11-23 | 全球区域启用独立后端：`region` 选择 `TCloudAvatarRegion.GLOBAL` 时使用新的接入地址；默认（中国大陆）区域不变。 |
+| 1.3.0-beta | 2026-11-20 | 切换正式环境协议：语音模型字段改为整型 `ttsModel`；形象字段改为 `resourceId` / `imageUrl`；开场白改为 `welcomeMessage`；移除参考图、待机动作、VAD、语速与语言参数；指令收敛为「切换形象 / 复位 / 播报 / 对话 / 动作 / 打断」。诊断日志：任务日志统一带 TaskId 前缀，指令日志补充错误码与 RequestId；`RTC info` 等门面日志也走 `setLogger` 通道。 |
+| 1.2.0-beta | 2026-11-10 | Beta 测试版：提供数字人任务创建、进房订阅、文本驱动、麦克风/摄像头控制与结束。 |
+| 1.1.0 | 2026-11-08 | 首次对外发布。公开枚举采用数值枚举；监听器与日志通过客户端对象设置，创建后显式调用 `start()` |

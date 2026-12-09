@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1014"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true"
+    android:paddingStart="20dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="28dp"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="#F5F7FA"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/app_subtitle"
+            android:textColor="#8A93A3"
+            android:textSize="13sp" />
+
+        <!-- 数字人画面 -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="240dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_video_card">
+
+            <FrameLayout
+                android:id="@+id/remote_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- 本地摄像头预览（可选）；SDK 会把预览挂到这个容器里 -->
+            <FrameLayout
+                android:id="@+id/camera_view"
+                android:layout_width="96dp"
+                android:layout_height="128dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_card"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/video_placeholder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="@string/placeholder_waiting"
+                android:textColor="#6E7787"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/state_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_pill_state"
+                android:gravity="center"
+                android:minWidth="64dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/state_idle"
+                android:textColor="#3DDC97"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/room_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="12dp"
+                android:layout_marginBottom="12dp"
+                android:text="@string/room_empty"
+                android:textColor="#8A93A3"
+                android:textSize="11sp" />
+        </FrameLayout>
+
+        <!-- 连接配置（配置已编进包时默认折叠） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/label_config"
+                    android:textColor="#8A93A3"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_toggle_config"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="4dp"
+                    android:text="@string/btn_expand"
+                    android:textColor="#3DDC97"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/config_fields"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/edit_appid"
+                    style="@style/DemoField"
+                    android:hint="@string/hint_appid"
+                    android:inputType="number" />
+
+                <EditText
+                    android:id="@+id/edit_secret"
+                    style="@style/DemoField"
+                    android:hint="@string/hint_secret"
+                    android:inputType="textPassword" />
+
+                <EditText
+                    android:id="@+id/edit_persona"
+                    style="@style/DemoField"
+                    android:hint="@string/hint_persona"
+                    android:inputType="text" />
+
+                <EditText
+                    android:id="@+id/edit_image"
+                    style="@style/DemoField"
+                    android:hint="@string/hint_image"
+                    android:inputType="textUri" />
+
+                <EditText
+                    android:id="@+id/edit_voice"
+                    style="@style/DemoField"
+                    android:hint="@string/hint_voice"
+                    android:inputType="text" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/label_provider"
+                    android:textColor="#8A93A3"
+                    android:textSize="12sp" />
+
+                <Spinner
+                    android:id="@+id/spinner_provider"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_field"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 对话控制 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/label_actions"
+                android:textColor="#8A93A3"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_start"
+                    style="@style/DemoPrimaryButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_start" />
+
+                <Button
+                    android:id="@+id/btn_stop"
+                    style="@style/DemoDangerButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_stop" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_mic"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_mic" />
+
+                <Button
+                    android:id="@+id/btn_camera"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_camera" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/hint_provider_caption"
+                android:textColor="#6E7787"
+                android:textSize="11sp" />
+
+            <EditText
+                android:id="@+id/edit_command"
+                style="@style/DemoField"
+                android:layout_marginTop="10dp"
+                android:hint="@string/hint_command"
+                android:inputType="text" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_speak"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_speak" />
+
+                <Button
+                    android:id="@+id/btn_text"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_text" />
+
+                <Button
+                    android:id="@+id/btn_action"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_action" />
+
+                <Button
+                    android:id="@+id/btn_interrupt"
+                    style="@style/DemoCompactButton"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/btn_interrupt" />
+            </LinearLayout>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

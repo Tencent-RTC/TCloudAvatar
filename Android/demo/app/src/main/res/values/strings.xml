@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">Avatar Demo</string>
+
+    <string name="hint_appid">SDKAppID</string>
+    <string name="hint_secret">SecretKey (local signing only)</string>
+    <string name="hint_persona">Persona (what the avatar is like)</string>
+    <string name="hint_image">Avatar image public URL</string>
+    <string name="hint_voice">Voice ID (blank = recommended voice)</string>
+    <string name="hint_command">Text to speak / chat about / act out</string>
+
+    <string name="btn_start">Start</string>
+    <string name="btn_stop">End</string>
+    <string name="btn_speak">Speak</string>
+    <string name="btn_text">Chat</string>
+    <string name="btn_action">Action</string>
+    <string name="btn_interrupt">Interrupt</string>
+
+    <string name="toast_permission_required">Microphone permission is required to talk to the avatar</string>
+    <string name="toast_permission_missing">Permission not granted yet</string>
+    <string name="toast_credentials_required">Enter SDKAppID, SecretKey, persona and image URL first</string>
+    <string name="toast_command_required">Enter some text first</string>
+    <string name="toast_not_live">Task is not live yet</string>
+
+    <string name="log_create_failed">Creation failed: invalid parameters</string>
+    <string name="log_state">State: %1$s%2$s</string>
+    <string name="log_sdk_error">onError: %1$s (code=%2$d retryable=%3$b)</string>
+    <string name="log_sdk_line">[sdk] %1$s</string>
+    <string name="log_task_live">Task is live; joining room=%1$s user=%2$s</string>
+    <string name="log_join_failed">Create returned no usable join information</string>
+    <string name="log_enter_room_success">Joined room</string>
+    <string name="log_enter_room_failed">Failed to join room result=%1$d</string>
+    <string name="log_remote_video">Remote video available: %1$s</string>
+    <string name="log_remote_video_gone">Remote video gone: %1$s</string>
+    <string name="log_trtc_error">TRTC error %1$d %2$s</string>
+    <string name="log_stop_requested">Stop requested</string>
+    <string name="log_ended">Ended (reason=%1$s)</string>
+    <string name="log_update_result">%1$s → %2$s</string>
+    <string name="log_provider_hint">Note: Speak requires doubao; Chat requires qwen_omni.</string>
+    <string name="overlay_state">State: %1$s\nRoom: %2$s</string>
+
+    <string name="app_subtitle">Real-time avatar · control plane and RTC demo</string>
+    <string name="label_config">Connection</string>
+    <string name="btn_expand">Expand</string>
+    <string name="btn_collapse">Collapse</string>
+    <string name="label_provider">Voice model</string>
+    <string name="hint_provider_caption">Speak only with doubao · Chat only with qwen_omni</string>
+    <string name="placeholder_waiting">Waiting for the avatar…</string>
+    <string name="placeholder_connecting">Connecting to the avatar…</string>
+    <string name="state_idle">idle</string>
+    <string name="room_empty">room: -</string>
+    <string name="room_format">room: %1$s</string>
+    <string name="label_actions">Conversation</string>
+    <string name="default_command">Hello everyone, welcome to the live room</string>
+    <string name="btn_mic">Mute</string>
+    <string name="btn_camera">Open camera</string>
+    <string name="btn_camera_off">Turn camera off</string>
+    <string name="btn_mic_unmute">Unmute</string>
+</resources>

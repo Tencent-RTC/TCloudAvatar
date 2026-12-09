@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        /*
+         * ⚠️ TRTC SDK 不在 Maven Central 上，需要腾讯的仓库。
+         *    注意是 **nexus/repository/maven-public**，不是 repository/maven/thirdparty。
+         */
+        maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }
+    }
+}
+rootProject.name = 'TCloudAvatarDemo'
+include ':app'

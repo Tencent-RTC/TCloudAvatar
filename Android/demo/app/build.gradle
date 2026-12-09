@@ -1,0 +1,60 @@
+plugins { id 'com.android.application' }
+
+/*
+ * 测试机不方便手输凭证 —— 允许把测试配置写进 demo 根目录的 `demo.properties`（**gitignore**），
+ * 构建时注入成 BuildConfig 默认值，页面打开即预填。
+ *
+ * ⚠️ 这是**测试用**的口子：SecretKey 会被编进 APK，反编译可见。不要用它打正式包。
+ *    正式接入应由业务服务器签发 userSig，客户端通过 `setUserSigProvider` 取。
+ */
+def demoProps = new Properties()
+def demoPropsFile = rootProject.file('demo.properties')
+if (demoPropsFile.exists()) {
+    demoPropsFile.withInputStream { demoProps.load(new InputStreamReader(it, "UTF-8")) }
+}
+def demoValue = { key, fallback = '' ->
+    def v = demoProps.getProperty(key)
+    if (v == null || v.trim().isEmpty()) v = fallback
+    return v.replace('\\', '\\\\').replace('"', '\\"')
+}
+
+android {
+    namespace 'com.tencent.cloudavatar.demo'
+    compileSdk 33
+
+    defaultConfig {
+        applicationId 'com.tencent.cloudavatar.demo'
+        minSdk 21
+        targetSdk 33
+        versionCode 1
+        versionName '1.3.0-beta'
+
+        buildConfigField "String", "DEMO_APP_ID", "\"${demoValue('demo.appId')}\""
+        buildConfigField "String", "DEMO_SECRET_KEY", "\"${demoValue('demo.secretKey')}\""
+        buildConfigField "String", "DEMO_AVATAR_ID", "\"${demoValue('demo.avatarId')}\""
+        buildConfigField "String", "DEMO_IMAGE_URI", "\"${demoValue('demo.imageUri')}\""
+        buildConfigField "String", "DEMO_PERSONA", "\"${demoValue('demo.persona', '你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。')}\""
+        buildConfigField "String", "DEMO_TTS_PROVIDER", "\"${demoValue('demo.ttsProvider', 'qwen_omni')}\""
+        buildConfigField "String", "DEMO_VOICE_ID", "\"${demoValue('demo.voiceId')}\""
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    /*
+     * ⚠️ 用**交付包里的 aar**，而不是 `project(':tcloudavatar')` ——
+     *    demo 的用途就是验证「客户拿到 aar 之后能不能接上」。
+     */
+    implementation fileTree(dir: 'libs', include: ['*.aar'])
+
+    // TRTC SDK：坐标在 gradle.properties 的 TRTC_SDK 里
+    implementation project.findProperty('TRTC_SDK')
+
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}
+
+

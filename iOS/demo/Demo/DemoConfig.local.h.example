@@ -1,0 +1,21 @@
+//
+//  测试配置模板。
+//
+//  用法：复制本文件为 `DemoConfig.local.h`（已被 gitignore），填上测试值后重新编译：
+//    cp Demo/DemoConfig.local.h.example Demo/DemoConfig.local.h
+//    # 编辑 Demo/DemoConfig.local.h
+//    xcodebuild ... build
+//
+//  ⚠️ 只用于测试包。SecretKey 会被编进二进制，反编译可见。
+//
+
+#define DEMO_APP_ID @""
+#define DEMO_SECRET_KEY @""
+
+// 形象二选一：资产库形象 ID（纯数字串）或公网形象图 URL
+#define DEMO_AVATAR_ID @""
+#define DEMO_IMAGE_URI @""
+
+#define DEMO_PERSONA @"你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。"
+#define DEMO_TTS_PROVIDER @"qwen_omni"
+#define DEMO_VOICE_ID @""

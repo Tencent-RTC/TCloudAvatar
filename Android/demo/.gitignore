@@ -1,0 +1,6 @@
+.gradle/
+build/
+local.properties
+app/build/
+# 测试配置（含 SecretKey）不入库
+demo.properties

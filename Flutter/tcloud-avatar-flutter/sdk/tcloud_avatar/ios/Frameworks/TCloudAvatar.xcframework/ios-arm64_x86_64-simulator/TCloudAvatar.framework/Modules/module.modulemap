@@ -1,0 +1,5 @@
+framework module TCloudAvatar {
+    umbrella header "TCloudAvatar.h"
+    export *
+    module * { export * }
+}

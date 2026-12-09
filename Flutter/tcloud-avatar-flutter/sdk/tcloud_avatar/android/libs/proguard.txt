@@ -1,0 +1,34 @@
+# 对外 API 一行都不能动 —— 接入方按这些名字调用
+-keep public class com.tencent.cloudavatar.TCloudAvatar { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarClient { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarOptions { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarRtcInfo { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarJoinInfo { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarError { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarErrorCode { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarTaskState { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarUpdateResult { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarModerationLevel { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarTtsProvider { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarResolution { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarLanguage { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarVadType { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarIdleMotion { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarIdleMotion$Motion { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarIdleMotion$Scheduling { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarReferenceImage { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarSessionUpdate { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarDialogue { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarLlmConfig { public *; }
+-keep public class com.tencent.cloudavatar.TCloudAvatarVideoFit { public *; }
+-keep public interface com.tencent.cloudavatar.TCloudAvatarActionResultListener { *; }
+
+# TRTC 由宿主提供；缺依赖时不要因为 compileOnly 引用而失败
+-dontwarn com.tencent.trtc.**
+-dontwarn com.tencent.rtmp.**
+
+# 回调接口也要留 —— R8 会把它当成只有一个方法的接口给内联掉
+-keep public interface com.tencent.cloudavatar.TCloudAvatarOnErrorListener { *; }
+-keep public interface com.tencent.cloudavatar.TCloudAvatarOnStateChangeListener { *; }
+-keep public interface com.tencent.cloudavatar.TCloudAvatarLogger { *; }
+-keep public interface com.tencent.cloudavatar.TCloudAvatarUserSigProvider { *; }

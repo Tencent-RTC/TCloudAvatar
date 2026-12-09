@@ -1,0 +1,22 @@
+# 测试机免手输配置。
+#
+# 用法：复制本文件为 `demo.properties`（已被 gitignore），填上测试值后重新构建：
+#   cp demo.properties.example demo.properties
+#   ../gradlew :app:assembleDebug
+#
+# ⚠️ 只用于测试包。SecretKey 会被编进 APK，反编译可见；正式接入请由业务服务器签发 userSig。
+
+# 必填：TRTC / 控制面应用 ID
+demo.appId=
+
+# 必填：仅本机签 userSig 用（不会上传）
+demo.secretKey=
+
+# 形象二选一：填资产库形象 ID（纯数字串），或填公网形象图 URL
+demo.avatarId=
+demo.imageUri=
+
+# 可选：人设、语音模型、音色
+demo.persona=你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。
+demo.ttsProvider=doubao
+demo.voiceId=

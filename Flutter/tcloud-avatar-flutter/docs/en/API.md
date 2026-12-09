@@ -1,0 +1,273 @@
+# Avatar Flutter SDK · API Reference
+
+> SDK version: 1.4.1
+> Platforms: Flutter (Android / iOS)
+
+## 1. Overview
+
+The SDK exposes two layers:
+
+- **Task management**: create a digital-human task, observe state, obtain join information, send commands, and stop the task.
+- **Realtime call**: on top of task management, join the room, subscribe and render the avatar, and publish the microphone.
+
+## 2. API Summary
+
+| API / Object | Description |
+|---|---|
+| `TCloudAvatarOptions` | Task creation options |
+| `TCloudAvatarRtcInfo` | Authentication information |
+| `TCloudAvatarClient` | Task management client |
+| `TCloudAvatarJoinInfo` | Room join information |
+| `TCloudAvatarRealtime` | Realtime call entry point |
+| `TCloudAvatarRealtimeClient` | Realtime call client |
+| `TCloudAvatarRealtimeState` | Realtime state snapshot |
+| `TCloudAvatarRealtimeView` | Avatar render widget |
+
+## 3. Initialization
+
+### 3.1 TCloudAvatarOptions
+
+```dart
+TCloudAvatarOptions(
+  rtcInfo: TCloudAvatarRtcInfo(
+    appId: '1400xxxxxx',
+    userId: 'user_001',
+    userSig: '<signed by your server>',
+  ),
+  persona: 'You are Tina…',
+  imageUrl: 'https://example.com/avatar.png',
+  ttsModel: TCloudAvatarTtsModel.qwenOmni,
+  voiceId: 'Tina',
+  welcomeMessage: 'Say hello warmly.',
+)
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Authentication |
+| `persona` | `String` | Yes | Persona, up to 5,000 characters |
+| `resourceId` | `String?` | One of | Asset-library avatar ID |
+| `imageUrl` | `String?` | One of | Public image URL |
+| `welcomeMessage` | `String?` | No | Opening instruction, up to 200 characters |
+| `ttsModel` | `TCloudAvatarTtsModel` | Yes | `qwenOmni` (`0`) / `doubao` (`1`) |
+| `voiceId` | `String?` | One of | Built-in voice |
+| `voiceResourceId` | `String?` | One of | Cloned voice |
+| `llmTemperature` | `double?` | No | `[0, 2)` |
+| `llmMaxTokens` | `int?` | No | `[1, 65536]` |
+| `resolution` | `TCloudAvatarResolution?` | No | `p720` / `p1080` / `p2k` |
+| `moderationLevel` | `TCloudAvatarModerationLevel?` | No | `strict` / `off` |
+| `region` | `TCloudAvatarRegion` | No | Defaults to `cn` |
+| `enableLog` | `bool` | No | Enable diagnostic logs |
+
+Constraints:
+
+- Exactly one of `resourceId` / `imageUrl` must be provided;
+- At least one of `voiceId` / `voiceResourceId` must be provided;
+- Invalid options throw `ArgumentError`.
+
+### 3.2 TCloudAvatarRtcInfo
+
+| Field | Type | Description |
+|---|---|---|
+| `appId` | `String` | Real-time audio/video SDKAppID |
+| `userId` | `String` | Auth identity, 1–32 letters, digits, `_`, `-` |
+| `userSig` | `String` | Signature issued by your server |
+
+### 3.3 Create a task client
+
+```dart
+final client = TCloudAvatarClient.createAvatarClient(options);
+```
+
+Returns synchronously without a network request. Only one active client is allowed at a time; creating another throws `StateError` until the previous client is disposed.
+
+## 4. Task Management Client
+
+### 4.1 State and events
+
+| Member | Type | Description |
+|---|---|---|
+| `states` | `Stream<TCloudAvatarTaskState>` | Task state changes |
+| `errors` | `Stream<TCloudAvatarError>` | Asynchronous errors |
+| `logs` | `Stream<String>` | Diagnostic logs (requires `enableLog: true`) |
+
+### 4.2 Start and join information
+
+| Method / Property | Returns | Description |
+|---|---|---|
+| `start()` | `Future<void>` | Starts task creation; completion means the request was sent |
+| `joinInfo` | `Future<TCloudAvatarJoinInfo>` | Completes when the task is live; completes with an error on failure |
+| `state` | `TCloudAvatarTaskState` | Current state |
+| `currentJoinInfo` | `TCloudAvatarJoinInfo?` | Current join information |
+| `lastError` | `TCloudAvatarError?` | Most recent error |
+| `endReason` | `String?` | End reason |
+
+### 4.3 Commands
+
+| Method | Model | Description |
+|---|---|---|
+| `speak(String text)` | `doubao` | Speak text |
+| `sendText(String text, {bool? action})` | `qwenOmni` | Send dialogue text; `action` allows a motion at the same time, `null` leaves it unspecified |
+| `action(String prompt)` | Both | Trigger a motion |
+| `interrupt()` | Both | Interrupt current output |
+| `updatePersona(String persona)` | Both | Update the persona |
+| `updateVoice(String voiceId)` | Both | Switch to another voice of the same model |
+| `updateSession(TCloudAvatarSessionUpdate update)` | Both | Update persona / voice / cloned voice / LLM config in one request |
+| `switchAvatar(String resourceId, List<String> videoUrls)` | Both | Switch avatar |
+| `resetPose()` | Both | Reset pose |
+
+`TCloudAvatarSessionUpdate` requires at least one field; an empty update is rejected locally (`rejected`):
+
+| Field | Description |
+|---|---|
+| `persona` | Persona description |
+| `voiceId` | Preset voice name |
+| `voiceResourceId` | Cloned-voice resource ID |
+| `llmConfig` | `TCloudAvatarLlmConfig`: `temperature` in `[0, 2)`, `maxTokens` in `[1, 65536]` |
+
+Return value `TCloudAvatarUpdateResult`:
+
+| Value | Description |
+|---|---|
+| `accepted` | Sent; the server has not necessarily applied it |
+| `notReady` | Task not live; queue and retry |
+| `rejected` | Local validation failed |
+| `released` | Task already ended |
+
+### 4.4 Task information and stop
+
+| Method | Returns | Description |
+|---|---|---|
+| `getTaskId()` | `Future<String?>` | Task ID |
+| `getRemainingSeconds()` | `Future<int>` | Remaining seconds |
+| `stop()` | `Future<void>` | End the task and stop billing; idempotent |
+| `waitForEnded({Duration timeout})` | `Future<void>` | Wait for `ENDED` |
+| `dispose()` | `Future<void>` | Stop if needed and release resources |
+
+## 5. Realtime Call
+
+### 5.1 Entry point
+
+```dart
+final client = TCloudAvatarRealtime.createRealtimeClient(
+  options,
+  trtc: null,                       // Optional; uses the current TRTC engine
+  autoStartLocalAudio: true,
+  audioQuality: TRTCAudioQuality.speech,
+);
+```
+
+Returns a `TCloudAvatarRealtimeClient`.
+
+### 5.2 TCloudAvatarRealtimeClient
+
+| Member | Type | Description |
+|---|---|---|
+| `states` | `Stream<TCloudAvatarRealtimeState>` | State snapshots |
+| `currentState` | `TCloudAvatarRealtimeState` | Current snapshot |
+| `avatarClient` | `TCloudAvatarClient` | Underlying task client |
+| `joinInfo` | `TCloudAvatarJoinInfo?` | Join information |
+| `start()` | `Future<TCloudAvatarJoinInfo>` | Create the task, join the room, start the microphone |
+| `hangup()` | `Future<void>` | Leave the room and end the task |
+| `dispose()` | `Future<void>` | Release resources |
+| `muteLocalAudio(bool mute)` | `Future<void>` | Mute or unmute the microphone |
+| `setSpeakerphone(bool on)` | `Future<void>` | Speaker / earpiece |
+| `interrupt()` | `Future<TCloudAvatarUpdateResult>` | Interrupt |
+| `speak(text)` / `sendText(text)` / `action(prompt)` | `Future<TCloudAvatarUpdateResult>` | Forward task commands |
+| `bindVideoView(int viewId)` | `void` | Bind a render view (used internally by the widget) |
+| `unbindVideoView()` | `void` | Unbind the render view |
+
+### 5.3 TCloudAvatarRealtimeState
+
+| Field | Type | Description |
+|---|---|---|
+| `taskState` | `TCloudAvatarTaskState` | Task state |
+| `roomState` | `TCloudAvatarRoomState` | Room state |
+| `avatarUserId` | `String?` | Remote avatar user |
+| `joinInfo` | `TCloudAvatarJoinInfo?` | Join information |
+| `hasVideo` | `bool` | Whether avatar video is available |
+| `lastError` | `TCloudAvatarError?` | Most recent task error |
+| `lastTrtcError` | `String?` | Most recent real-time error |
+| `rtt` | `int?` | Round-trip time (ms) |
+| `downLoss` | `int?` | Downlink packet loss (%) |
+| `connectedAt` | `DateTime?` | Room-connected time |
+| `isMuted` | `bool` | Local mute state |
+| `isSpeakerphone` | `bool` | Speaker state |
+
+`TCloudAvatarRoomState`: `idle`, `connecting`, `connected`, `reconnecting`, `disconnected`, `failed`.
+
+### 5.4 TCloudAvatarRealtimeView
+
+```dart
+TCloudAvatarRealtimeView(
+  client: client,
+  placeholder: const MyPlaceholder(),
+)
+```
+
+Automatically discovers and renders the avatar's remote video. Shows `placeholder` until video is available.
+
+## 6. Enums and Errors
+
+### 6.1 Task state
+
+| Value | Description |
+|---|---|
+| `idle` | Not started |
+| `creating` | Creating |
+| `initializing` | Task created, waiting to go live |
+| `active` | Live; billing in progress |
+| `ending` | Ending |
+| `ended` | Ended |
+| `failed` | Failed |
+
+### 6.2 Error codes
+
+| Value | Description | Retryable |
+|---|---|---|
+| `serviceUnavailable` | Service temporarily unavailable | Yes |
+| `signatureInvalid` | Authentication failed | No |
+| `invalidRequest` | Invalid parameters | No |
+| `concurrencyLimit` | Concurrency limit exceeded | No |
+| `resourceUnavailable` | Resource temporarily unavailable | Yes |
+| `sessionNotFound` | Task missing or already ended | No |
+
+`TCloudAvatarError` fields: `code`, `message`, `detail`, `retryable`.
+
+> `detail` is for diagnostics only; never show it to end users.
+
+### 6.3 Other enums
+
+| Enum | Values |
+|---|---|
+| `TCloudAvatarTtsModel` | `qwenOmni` (`0`), `doubao` (`1`) |
+| `TCloudAvatarRegion` | `cn`, `global` |
+| `TCloudAvatarResolution` | `p720`, `p1080`, `p2k` |
+| `TCloudAvatarModerationLevel` | `strict`, `off` |
+| `TCloudAvatarUpdateResult` | `accepted`, `notReady`, `rejected`, `released` |
+
+## 7. Join Information
+
+`TCloudAvatarJoinInfo`:
+
+| Field | Description |
+|---|---|
+| `appId` | Real-time audio/video application ID |
+| `channelId` | Room ID (string) |
+| `userId` | Client identity for joining |
+| `token` | Room-join credential |
+| `tokenExpireAt` | Expiry time (Unix seconds; 0 means unknown) |
+
+Notes:
+
+- `channelId` must be used as a **string** room ID;
+- `token` and `userSig` are different credentials;
+- The avatar's own user ID is not part of the public contract; subscribe to the main video and audio in the room.
+
+## 8. Threading and Lifecycle
+
+- All callbacks and state streams are delivered on the Flutter main isolate;
+- Only one active task client and one active realtime call are allowed at a time;
+- A task is one-shot and cannot be restarted after it ends;
+- Billing starts at `ACTIVE` and stops at `ENDED`;
+- `dispose()` is idempotent; always call it when the page is disposed.
