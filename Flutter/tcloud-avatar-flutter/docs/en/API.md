@@ -1,4 +1,4 @@
-# Avatar Flutter SDK · API Reference
+# Real-Time Avatar Flutter SDK · API Reference
 
 > SDK version: 1.4.1
 > Platforms: Flutter (Android / iOS)
@@ -7,7 +7,7 @@
 
 The SDK exposes two layers:
 
-- **Task management**: create a digital-human task, observe state, obtain join information, send commands, and stop the task.
+- **Task management**: create a real-time avatar task, observe state, obtain join information, send commands, and stop the task.
 - **Realtime call**: on top of task management, join the room, subscribe and render the avatar, and publish the microphone.
 
 ## 2. API Summary
@@ -21,7 +21,7 @@ The SDK exposes two layers:
 | `TCloudAvatarRealtime` | Realtime call entry point |
 | `TCloudAvatarRealtimeClient` | Realtime call client |
 | `TCloudAvatarRealtimeState` | Realtime state snapshot |
-| `TCloudAvatarRealtimeView` | Avatar render widget |
+| `TCloudAvatarRealtimeView` | Real-Time Avatar render widget |
 
 ## 3. Initialization
 

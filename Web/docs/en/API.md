@@ -1,4 +1,4 @@
-# Avatar Web SDK API Reference
+# Real-Time Avatar Web SDK API Reference
 
 
 > Last updated: 2026-11-26
@@ -7,7 +7,7 @@
 
 ## 1. Overview
 
-The Avatar Web SDK (`tcloud-avatar-web`) covers the full lifecycle of a digital human task: creating the task, waiting for it to go live, joining the real-time audio/video room, subscribing to the digital human's audio and video, keep-alive, text-driven interaction, and ending the task.
+The Real-Time Avatar Web SDK (`tcloud-avatar-web`) covers the full lifecycle of a real-time avatar task: creating the task, waiting for it to go live, joining the real-time audio/video room, subscribing to the real-time avatar's audio and video, keep-alive, text-driven interaction, and ending the task.
 
 This document describes the public interfaces, parameters, return values, states, and error codes. For the integration flow and important notes, see the Integration Guide.
 
@@ -23,7 +23,7 @@ This document describes the public interfaces, parameters, return values, states
 | `client.setLogger(fn)` | Sets the diagnostic logger |
 | `client.updateSession()` / `updatePersona()` / `updateVoice()` | Updates session configuration |
 | `client.switchAvatar()` / `resetPose()` | Switches the avatar and resets the pose |
-| `client.sendText()` / `speak()` / `action()` / `interrupt()` | Drives the digital human |
+| `client.sendText()` / `speak()` / `action()` / `interrupt()` | Drives the real-time avatar |
 | `client.setMicrophoneMuted()` / `isMicrophoneMuted()` | Controls the local microphone uplink |
 | `client.setCameraEnabled()` / `isCameraEnabled()` | Controls the local camera (off by default) |
 | `client.getJoinInfo()` | Returns the join information (available after `ACTIVE`) |
@@ -66,7 +66,7 @@ import {
 
 ### 3.2 TCloudAvatar.createAvatarClient(options)
 
-Creates a digital human client.
+Creates a real-time avatar client.
 
 The interface returns a `TCloudAvatarClient` instance synchronously. At this point the client state is `TCloudAvatarTaskState.IDLE`. Creation only validates parameters and initializes the object; it sends no network request. The task is created only after `client.start()` is called.
 
@@ -78,8 +78,8 @@ The interface returns a `TCloudAvatarClient` instance synchronously. At this poi
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Authentication and identity information; see 3.2.2 |
 | `persona` | string | Yes | Persona description, up to 5,000 UTF-8 characters |
-| `resourceId` | string | One of two | Generated digital human asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | string | One of two | Digital human image URL; must be a publicly reachable `http(s)` URL |
+| `resourceId` | string | One of two | Generated real-time avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
+| `imageUrl` | string | One of two | Real-Time Avatar image URL; must be a publicly reachable `http(s)` URL |
 | `welcomeMessage` | string | No | Opening-line instruction, up to 200 UTF-8 characters |
 | `ttsModel` | number | Yes | Speech model: `TCloudAvatarTtsModel.QWEN_OMNI` (`0`) / `TCloudAvatarTtsModel.DOUBAO` (`1`); cannot be changed after creation |
 | `voiceId` | string | No | Preset voice name (from the platform voice library); use it together with a cloned voice: provide one of them at creation (the demo fills a recommended voice when empty) |
@@ -88,7 +88,7 @@ The interface returns a `TCloudAvatarClient` instance synchronously. At this poi
 | `llmMaxTokens` | number | No | Maximum tokens per reply in `[1, 65536]` |
 | `resolution` | string | No | Resolution: `TCloudAvatarResolution.P720` (default) / `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
 | `trtcSdk` | object | No | Web only: the real-time audio/video SDK **module** (default export, not an engine instance); required when `videoContainer` is set (or use the global `window.TRTC`) |
-| `videoContainer` | Element / string | No | Web only: container for the digital human video (element or its id). **Setting it enables the built-in room layer** (join, subscription, rendering, audio playback, automatic microphone uplink); when omitted, the SDK stays control-plane only and does not touch the realtime link |
+| `videoContainer` | Element / string | No | Web only: container for the real-time avatar video (element or its id). **Setting it enables the built-in room layer** (join, subscription, rendering, audio playback, automatic microphone uplink); when omitted, the SDK only handles task management and does not touch the audio/video link |
 | `cameraContainer` | Element / string | No | Web only: local camera preview container; effective only when `videoContainer` is set. When omitted, the camera still publishes but no local preview is shown |
 | `videoFit` | number | No | Video fill mode: `TCloudAvatarVideoFit.FIT` (default) / `COVER` / `FILL`; see 5.4 |
 | `moderation` | number | No | Content moderation policy: `TCloudAvatarModerationLevel.STRICT` / `OFF`; default `STRICT`; see 5.7 |
@@ -110,8 +110,8 @@ Overseas services **must explicitly set** `TCloudAvatarRegion.GLOBAL`; otherwise
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `appId` | string | Yes | SDKAppID of the real-time audio/video application |
-| `userId` | string | Yes | Control-plane identity, 1–32 characters; only letters, digits, underscores, and hyphens are supported |
-| `userSig` | string | Conditional | Control-plane signature; required when `userSigProvider` is not provided |
+| `userId` | string | Yes | Task-management identity, 1–32 characters; only letters, digits, underscores, and hyphens are supported |
+| `userSig` | string | Conditional | Task-management signature; required when `userSigProvider` is not provided |
 | `userSigProvider` | function | Conditional | Signature provider with the form `(userId: string) => string`; called before every request. When provided, `userSig` can be omitted |
 
 Every field can be passed in the constructor or set with the matching setter.
@@ -120,7 +120,7 @@ Every field can be passed in the constructor or set with the matching setter.
 
 | Type | Description |
 |---|---|
-| `TCloudAvatarClient` | Digital human client; see section 4 |
+| `TCloudAvatarClient` | Real-time avatar client; see section 4 |
 
 #### 3.2.4 Example
 
@@ -138,7 +138,7 @@ const options = new TCloudAvatarOptions({
   rtcInfo: new TCloudAvatarRtcInfo({
     appId: '1400000000',
     userId: 'user_001',
-    userSig: '<control-plane userSig>',
+    userSig: '<task-management userSig>',
   }),
   persona: 'You are Sweet Tina, warm and concise.',
   imageUrl: 'https://example.com/avatar.png',
@@ -175,7 +175,7 @@ Command methods (`updateSession`, `updatePersona`, `updateVoice`, `switchAvatar`
 
 #### start()
 
-Starts the task: creates the digital human task, polls until it goes live, joins the real-time audio/video room, and starts the microphone uplink.
+Starts the task: creates the real-time avatar task, polls until it goes live, joins the real-time audio/video room, and starts the microphone uplink.
 
 - Parameters: none.
 - Returns: `TCloudAvatarClient`.
@@ -244,7 +244,7 @@ Returns: `TCloudAvatarClient`.
 
 When `videoContainer` is set, the SDK has already joined with this information; use `joinInfo`
 for troubleshooting only and do not join again. When `videoContainer` is not set, it is the
-hand-off point between the control plane and the realtime link.
+hand-off point between task management and the audio/video link.
 
 State and the end reason are obtained through `setOnStateChangeListener` (`info.endReason` when `ENDED`); errors are obtained through `setOnErrorListener`. Keep the latest value in the callback if you need to display it.
 
@@ -283,11 +283,11 @@ Switches the preset voice. Equivalent to `updateSession({ voiceId })`.
 
 Returns: `TCloudAvatarUpdateResult`.
 
-### 4.4 Avatar
+### 4.4 Real-Time Avatar
 
 #### switchAvatar(options)
 
-Switches the digital human avatar.
+Switches the real-time avatar.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -298,7 +298,7 @@ Returns: `TCloudAvatarUpdateResult`.
 
 #### resetPose()
 
-Resets the digital human to its resting pose.
+Resets the real-time avatar to its resting pose.
 
 - Parameters: none.
 - Returns: `TCloudAvatarUpdateResult`.
@@ -345,7 +345,7 @@ Interrupts the current output.
 
 ### 4.6 Local microphone
 
-After joining the room, the SDK **automatically starts the microphone uplink** (the digital human needs to hear the user). The first start triggers the browser's microphone permission prompt.
+After joining the room, the SDK **automatically starts the microphone uplink** (the real-time avatar needs to hear the user). The first start triggers the browser's microphone permission prompt.
 
 > `ACTIVE` means live; joining and the automatic microphone start complete asynchronously afterwards. Use `isMicrophoneMuted()` or the `onError` result as the source of truth.
 
@@ -371,7 +371,7 @@ Returns whether the local microphone is currently muted. Returns `true` when the
 
 ### 4.7 Local camera
 
-The camera is **off by default**. When enabled, it is published to the room for video interaction with the digital human; the first enable triggers the browser's camera permission prompt. The local preview renders into `cameraContainer`; if omitted, the camera still publishes but no local preview is shown.
+The camera is **off by default**. When enabled, it is published to the room for video interaction with the real-time avatar; the first enable triggers the browser's camera permission prompt. The local preview renders into `cameraContainer`; if omitted, the camera still publishes but no local preview is shown.
 
 > ⚠️ As with the microphone, the join credential must allow publishing; if permission is denied or publishing is not allowed, enabling rejects but the task is unaffected.
 
@@ -464,7 +464,7 @@ The service does **not** return an end reason in this version. `endReason` is `u
 
 ### 5.7 TCloudAvatarModerationLevel
 
-Content moderation policy for the digital human. Numbers are API-only; the SDK translates them into the service's own values.
+Content moderation policy for the real-time avatar. Numbers are API-only; the SDK translates them into the service's own values.
 
 | Enum member | Value | Description |
 |---|---|---|
@@ -505,19 +505,11 @@ Use `error.retryable` to decide whether a retry is advised. `error.detail` is fo
 
 1. **The voice must match the speech model.** `doubao` (`TCloudAvatarTtsModel.DOUBAO`) and `qwen_omni` (`TCloudAvatarTtsModel.QWEN_OMNI`) have different voice sets. On a mismatch, the task is created successfully but produces no speech, and no error is returned. Provide `voiceId` or a cloned `voiceResourceId` — one of them is required (the demo fills a recommended voice when empty).
 2. **The speech model cannot be changed after creation.** `ttsModel` is fixed at task creation; only the voice can be changed while running.
-3. **Two sets of credentials.** Control-plane requests use `rtcInfo.userId` / `rtcInfo.userSig`; joining the room uses the server-issued `UserId` / `Token` / `ChannelId`: the SDK uses them automatically when `videoContainer` is set, otherwise the integrator gets them from `getJoinInfo()`.
+3. **Two sets of credentials.** Task-management requests use `rtcInfo.userId` / `rtcInfo.userSig`; joining the room uses the server-issued `UserId` / `Token` / `ChannelId`: the SDK uses them automatically when `videoContainer` is set, otherwise the integrator gets them from `getJoinInfo()`.
 4. **Keep-alive is required.** The SDK sends a keep-alive every 5 seconds while live; the service ends the task after 30 seconds without one.
 5. **Signature lifetime.** If `userSig` is shorter-lived than the task, use `rtcInfo.userSigProvider` and return the latest cached signature before every request.
 6. **Billing.** Billing starts when the task goes live (`ACTIVE`) and stops when `stop()` is called or the service ends the task. A task is one-shot and cannot be restarted after it ends.
 7. **Autoplay policy.** Browsers may block remote audio autoplay. The SDK reports this through `setOnAutoplayBlockedListener`; call `resume()` from the callback inside a user gesture.
-8. **Video and the room layer.** Setting `videoContainer` makes the SDK join the room, render video, play audio, and start the microphone uplink. When it is omitted, the SDK stays control-plane only and does not touch the realtime link; read the join information through `getJoinInfo()`. The fill mode is controlled by `videoFit`, defaulting to `FIT` (full frame).
+8. **Video and the room layer.** Setting `videoContainer` makes the SDK join the room, render video, play audio, and start the microphone uplink. When it is omitted, the SDK only handles task management and does not touch the audio/video link; read the join information through `getJoinInfo()`. The fill mode is controlled by `videoFit`, defaulting to `FIT` (full frame).
 
-## 8. Changelog
 
-| Version | Date | Description |
-|---|---|---|
-| 1.4.1 | 2026-11-26 | Realtime-link gating now matches Android / iOS: the built-in room layer (join, subscription, rendering, audio playback, automatic microphone uplink) is enabled only when `videoContainer` is set. Without it, the SDK stays control-plane only and no longer joins the room, plays audio, or starts the microphone. Added `client.joinInfo` / `getJoinInfo()`. |
-| 1.4.0 | 2026-11-23 | The global region now has its own backend: `TCloudAvatarRegion.GLOBAL` uses a new endpoint; the default (Mainland China) region is unchanged. |
-| 1.3.0-beta | 2026-11-20 | Switched to the production protocol: the speech model field is now the integer `ttsModel`; the avatar fields are `resourceId` / `imageUrl`; the opening line is `welcomeMessage`; removed reference images, idle motion, VAD, speech rate and language; commands are consolidated into switch-avatar / reset / speak / chat / action / interrupt. Diagnostics: task logs carry a `[taskId=…]` prefix; command logs include the error code and RequestId; facade logs such as `RTC info` now go through `setLogger`. |
-| 1.2.0-beta | 2026-11-10 | Beta release: create an avatar task, join and subscribe, drive it with text, control the microphone/camera, and end it. |
-| 1.1.0 | 2026-11-08 | First public release. Public enums use numeric values; listeners and logging are set on the client, and `start()` is called explicitly after creation |

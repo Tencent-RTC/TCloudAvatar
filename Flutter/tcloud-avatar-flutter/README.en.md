@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-Tencent Cloud Digital Human (Avatar) Flutter SDK for Android and iOS, covering the full flow from creating an avatar task to real-time audio/video conversation.
+Tencent Cloud Real-Time Avatar Flutter SDK for Android and iOS, covering the full flow from creating a real-time avatar task to real-time audio/video conversation.
 
 ## Features
 

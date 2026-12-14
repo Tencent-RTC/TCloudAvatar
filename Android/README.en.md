@@ -1,4 +1,4 @@
-# Avatar SDK for Android · Delivery package
+# Real-Time Avatar SDK for Android · Delivery package
 
 
 
@@ -34,6 +34,7 @@ but **TRTC is provided by the host** and is not bundled:
 
 ```groovy
 repositories {
+    // TRTC is on Maven Central; this Tencent mirror proxies it for faster access from China
     maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }
 }
 dependencies {
@@ -65,7 +66,7 @@ client.setOnErrorListener((message, error) -> { /* handle error */ });
 client.start();
 ```
 
-Without `videoContainer` the SDK keeps the control-plane-only behaviour and exposes
+Without `videoContainer` the SDK only handles task management and exposes
 `getJoinInfo()` for your own RTC stack.
 
 ## Requirements

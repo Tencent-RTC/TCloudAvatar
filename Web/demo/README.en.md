@@ -19,10 +19,10 @@ AVATAR_ENDPOINT=https://your-endpoint.example.com node serve.mjs
 
 | Field | Description |
 |---|---|
-| AppId / UserId | Control-plane identity |
+| AppId / UserId | Task-management identity |
 | Secret | TRTC SDK SecretKey, used only in this page to compute the userSig; never uploaded |
 | Persona | Required |
-| ImageUri / Avatar Id | Pick one |
+| ImageUri / Real-Time Avatar Id | Pick one |
 | TTS Provider | `doubao` (explicit speech) or `qwen_omni` (dialogue) |
 | VoiceId | Voice |
 

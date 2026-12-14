@@ -1,4 +1,4 @@
-# 数字人 Avatar iOS SDK 接口文档
+# 实时虚拟人 iOS SDK 接口文档
 
 
 > SDK 版本：1.4.1
@@ -6,9 +6,9 @@
 
 ## 1. 概述
 
-数字人 Avatar iOS SDK 封装数字人任务的完整流程：创建任务、等待开播、自动进房、订阅渲染、麦克风/摄像头控制、断线重连、指令下发与结束任务。
+实时虚拟人 iOS SDK 封装实时虚拟人任务的完整流程：创建任务、等待开播、自动进房、订阅渲染、麦克风/摄像头控制、断线重连、指令下发与结束任务。
 
-设置 `videoContainer` 后房间层自动工作（TRTC 由宿主提供）；不设置时退化为纯控制面，衔接点是
+设置 `videoContainer` 后房间层自动工作（TRTC 由宿主提供）；不设置时退化为仅任务管理，衔接点是
 `TCloudAvatarClient.joinInfo` 返回的进房信息。接入流程与注意事项请参见《集成文档》。
 
 ## 2. 接口概览
@@ -22,7 +22,7 @@
 | `client.logger` | 诊断日志 |
 | `updateSession:` / `updatePersona:` / `updateVoice:` | 更新会话配置 |
 | `switchAvatar:videos:` / `resetPose` | 切换形象与复位 |
-| `sendText:action:` / `speak:` / `action:` / `interrupt` | 驱动数字人 |
+| `sendText:action:` / `speak:` / `action:` / `interrupt` | 驱动实时虚拟人 |
 | `client.joinInfo` | 获取进房信息 |
 | `client.isMicrophoneMuted` / `setMicrophoneMuted:completion:` | 麦克风静音状态与控制（需启用房间层） |
 | `client.isCameraEnabled` / `setCameraEnabled:completion:` | 摄像头状态与控制（需启用房间层） |
@@ -34,7 +34,7 @@
 |---|---|---|
 | `TCloudAvatar` | class | 入口类 |
 | `TCloudAvatarOptions` | class | 创建参数 |
-| `TCloudAvatarRtcInfo` | class | 控制面鉴权信息 |
+| `TCloudAvatarRtcInfo` | class | 任务管理鉴权信息 |
 | `TCloudAvatarClient` | class | 客户端 |
 | `TCloudAvatarJoinInfo` | class | 服务端下发的进房信息 |
 | `TCloudAvatarTaskState` | enum | 任务状态 |
@@ -59,7 +59,7 @@
 
 ### 3.2 TCloudAvatar.createAvatarClient:
 
-创建数字人客户端。该接口**同步返回** `TCloudAvatarClient`（状态为 `Idle`），只完成参数校验与对象装配，不发起网络请求；调用 `start` 后才开始创建任务。
+创建实时虚拟人客户端。该接口**同步返回** `TCloudAvatarClient`（状态为 `Idle`），只完成参数校验与对象装配，不发起网络请求；调用 `start` 后才开始创建任务。
 
 参数不合法时返回 `nil`（同步校验，不触发监听器）。
 
@@ -67,9 +67,9 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 控制面鉴权信息 |
+| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权信息 |
 | `persona` | NSString | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | NSString | 二选一 | 已生成数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
+| `resourceId` | NSString | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
 | `imageUrl` | NSString | 二选一 | 形象图地址，公网 `http(s)` |
 | `welcomeMessage` | NSString | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | 语音模型，`TCloudAvatarTtsModelQwenOmni`（`0`）/ `TCloudAvatarTtsModelDoubao`（`1`），创建后不可修改 |
@@ -101,15 +101,15 @@
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `appId` | NSString | 是 | 音视频应用的 SDKAppID |
-| `userId` | NSString | 是 | 控制面鉴权身份，1~32 个字符，仅字母、数字、下划线、连字符 |
-| `userSig` | NSString | 条件必填 | 控制面鉴权签名；未提供 `userSigProvider` 时必填 |
+| `userId` | NSString | 是 | 任务管理鉴权身份，1~32 个字符，仅字母、数字、下划线、连字符 |
+| `userSig` | NSString | 条件必填 | 任务管理鉴权签名；未提供 `userSigProvider` 时必填 |
 | `userSigProvider` | block | 条件必填 | 签名获取 block，每个请求前调用 |
 
 #### 3.2.3 返回参数
 
 | 类型 | 说明 |
 |---|---|
-| `TCloudAvatarClient` | 数字人客户端；参数不合法时返回 `nil` |
+| `TCloudAvatarClient` | 实时虚拟人客户端；参数不合法时返回 `nil` |
 
 #### 3.2.4 示例
 
@@ -169,11 +169,11 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 [client switchAvatar:@"hy75HErx..." videos:@[@"https://example.com/avatar.mp4"]];
 ```
 
-`resourceId` 是数字人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
+`resourceId` 是实时虚拟人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
 
 ### 4.5 复位
 
-`resetPose` 让数字人回到默认姿态。
+`resetPose` 让实时虚拟人回到默认姿态。
 
 ### 4.6 文本驱动
 
@@ -203,7 +203,7 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 ### 4.9 本地摄像头
 
-摄像头默认关闭。开启后会发布到房间，用于和数字人做视频交互；第一次开启会请求摄像头权限。本地预览渲染到 `cameraContainer`；未提供容器时只发布、不显示本地小窗。
+摄像头默认关闭。开启后会发布到房间，用于和实时虚拟人做视频交互；第一次开启会请求摄像头权限。本地预览渲染到 `cameraContainer`；未提供容器时只发布、不显示本地小窗。
 
 | 方法 | 说明 |
 |---|---|
@@ -257,7 +257,7 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 ## 6. 进房信息
 
-`TCloudAvatarJoinInfo` 由服务端在任务开播后下发，与控制面凭证是两把钥匙：
+`TCloudAvatarJoinInfo` 由服务端在任务开播后下发，与任务管理凭证是两把钥匙：
 
 | 字段 | 说明 |
 |---|---|
@@ -267,7 +267,7 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 | `token` | 进房凭证 |
 | `tokenExpireAt` | 凭证过期时间（Unix 秒）；0 表示未给出 |
 
-数字人使用的用户 ID 不作为对外约定；订阅房间中出现的主视频与音频即可。
+实时虚拟人使用的用户 ID 不作为对外约定；订阅房间中出现的主视频与音频即可。
 
 ## 7. 线程与生命周期
 

@@ -1,8 +1,8 @@
 English | [简体中文](./README.md)
 
-# Avatar Web SDK · Delivery Package
+# Real-Time Avatar Web SDK · Delivery Package
 
-This package contains a Web SDK that wraps the whole digital-human lifecycle: create a
+This package contains a Web SDK that wraps the whole real-time avatar lifecycle: create a
 task, wait until live, join the RTC room, subscribe to the picture, keep-alive, drive it with
 text, and stop.
 
@@ -54,7 +54,7 @@ client.stop()                    // end and stop billing; ENDED means done
 
 ## Must remember
 
-1. **Two credential sets**: control-plane requests use `rtcInfo`; joining the room uses
+1. **Two credential sets**: task-management requests use `rtcInfo`; joining the room uses
    the server-issued `RTC.*` from the create response.
 2. **Keep-alive is vital**: the SDK heartbeats every 5 seconds; the service ends the task
    after 30 seconds without one.

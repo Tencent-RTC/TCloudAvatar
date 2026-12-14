@@ -1,4 +1,4 @@
-# Avatar Android SDK API Reference
+# Real-Time Avatar Android SDK API Reference
 
 
 > SDK version: 1.4.1
@@ -6,9 +6,9 @@
 
 ## 1. Overview
 
-The Avatar Android SDK covers the complete digital-human flow: creating the task, waiting until it goes live, joining the room, subscribing and rendering, microphone/camera control, reconnection, sending commands and ending it.
+The Real-Time Avatar Android SDK covers the complete real-time avatar flow: creating the task, waiting until it goes live, joining the room, subscribing and rendering, microphone/camera control, reconnection, sending commands and ending it.
 
-With `videoContainer` set the built-in room layer runs automatically (TRTC is provided by the host). Without it the SDK falls back to control-plane only; the hand-off point is the join information returned by `TCloudAvatarClient.getJoinInfo()`. See the Integration Guide for the flow and caveats.
+With `videoContainer` set the built-in room layer runs automatically (TRTC is provided by the host). Without it the SDK falls back to self-built link integration; the hand-off point is the join information returned by `TCloudAvatarClient.getJoinInfo()`. See the Integration Guide for the flow and caveats.
 
 ## 2. API summary
 
@@ -35,7 +35,7 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 |---|---|---|
 | `TCloudAvatar` | class | Entry point |
 | `TCloudAvatarOptions` | class | Creation parameters |
-| `TCloudAvatarRtcInfo` | class | Control-plane authentication |
+| `TCloudAvatarRtcInfo` | class | Task-management authentication |
 | `TCloudAvatarClient` | class | Client |
 | `TCloudAvatarJoinInfo` | class | Join information issued by the server once live |
 | `TCloudAvatarTaskState` | enum | Task state |
@@ -72,10 +72,10 @@ Invalid parameters return `null` (synchronous validation; no listener fires).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Control-plane authentication |
+| `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Task-management authentication |
 | `persona` | String | Yes | Persona description, up to 5,000 UTF-8 characters |
 | `resourceId` | String | One of two | Generated avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | String | One of two | Avatar image URL, public `http(s)` |
+| `imageUrl` | String | One of two | Real-Time Avatar image URL, public `http(s)` |
 | `welcomeMessage` | String | No | Opening-line instruction, up to 200 UTF-8 characters |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | Speech model: `TCloudAvatarTtsModel.QWEN_OMNI` (`0`) / `TCloudAvatarTtsModel.DOUBAO` (`1`); cannot change after creation |
 | `voiceId` | String | No | Preset voice name (from the platform voice library); one of voiceId / cloned voice is required at creation (the demo fills a recommended voice when empty) |
@@ -105,8 +105,8 @@ Overseas services **must explicitly set** `TCloudAvatarRegion.GLOBAL`; otherwise
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `appId` | String | Yes | SDKAppID of the audio/video application |
-| `userId` | String | Yes | Control-plane identity, 1–32 chars, letters / digits / `_` / `-` |
-| `userSig` | String | Conditional | Control-plane signature; required unless `userSigProvider` is set |
+| `userId` | String | Yes | Task-management identity, 1–32 chars, letters / digits / `_` / `-` |
+| `userSig` | String | Conditional | Task-management signature; required unless `userSigProvider` is set |
 | `userSigProvider` | `TCloudAvatarUserSigProvider` | Conditional | Signature provider, called before every request |
 
 #### 3.2.3 Return value
@@ -122,7 +122,7 @@ TCloudAvatarOptions options = new TCloudAvatarOptions()
         .setRtcInfo(new TCloudAvatarRtcInfo()
                 .setAppId("1400000000")
                 .setUserId("user_001")
-                .setUserSig("<control-plane signature>"))
+                .setUserSig("<task-management signature>"))
         .setPersona("You are Tina, warm and concise.")
         .setImageUrl("https://example.com/avatar.png")
         .setWelcomeMessage("Greet the user warmly")
@@ -260,7 +260,7 @@ The members of `TCloudAvatarTtsModel` (`QWEN_OMNI` is `0`, `DOUBAO` is `1`) and 
 
 ## 6. Join information
 
-`TCloudAvatarJoinInfo` is issued by the server once the task is live and is a different credential from the control-plane one:
+`TCloudAvatarJoinInfo` is issued by the server once the task is live and is a different credential from the task-management one:
 
 | Field | Description |
 |---|---|

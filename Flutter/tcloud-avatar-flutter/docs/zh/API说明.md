@@ -1,4 +1,4 @@
-# 数字人 Avatar Flutter SDK 接口文档
+# 实时虚拟人 Flutter SDK 接口文档
 
 > SDK 版本：1.4.1
 > 适用平台：Flutter（Android / iOS）
@@ -7,7 +7,7 @@
 
 SDK 提供两层能力：
 
-- **任务管理**：创建数字人任务、监听状态、获取进房信息、下发指令、结束任务。
+- **任务管理**：创建实时虚拟人任务、监听状态、获取进房信息、下发指令、结束任务。
 - **实时通话**：在任务管理之上完成进房、订阅、渲染、麦克风上行和通话页交互。
 
 ## 2. 接口概览
@@ -21,7 +21,7 @@ SDK 提供两层能力：
 | `TCloudAvatarRealtime` | 实时通话入口 |
 | `TCloudAvatarRealtimeClient` | 实时通话客户端 |
 | `TCloudAvatarRealtimeState` | 通话状态快照 |
-| `TCloudAvatarRealtimeView` | 数字人渲染组件 |
+| `TCloudAvatarRealtimeView` | 实时虚拟人渲染组件 |
 
 ## 3. 初始化
 
@@ -184,9 +184,9 @@ final client = TCloudAvatarRealtime.createRealtimeClient(
 |---|---|---|
 | `taskState` | `TCloudAvatarTaskState` | 任务状态 |
 | `roomState` | `TCloudAvatarRoomState` | 房间状态 |
-| `avatarUserId` | `String?` | 数字人远端用户 |
+| `avatarUserId` | `String?` | 实时虚拟人远端用户 |
 | `joinInfo` | `TCloudAvatarJoinInfo?` | 进房信息 |
-| `hasVideo` | `bool` | 是否已发现数字人视频 |
+| `hasVideo` | `bool` | 是否已发现实时虚拟人视频 |
 | `lastError` | `TCloudAvatarError?` | 最近一次任务错误 |
 | `lastTrtcError` | `String?` | 最近一次实时音视频错误 |
 | `rtt` | `int?` | 往返延迟（毫秒） |
@@ -207,7 +207,7 @@ TCloudAvatarRealtimeView(
 )
 ```
 
-自动发现并渲染数字人远端视频；视频出现前显示 `placeholder`。
+自动发现并渲染实时虚拟人远端视频；视频出现前显示 `placeholder`。
 
 ## 6. 枚举与错误
 
@@ -264,7 +264,7 @@ TCloudAvatarRealtimeView(
 
 - `channelId` 必须作为字符串房间号使用；
 - `token` 与 `userSig` 是不同凭证；
-- 数字人的用户 ID 不对外约定，加入房间后订阅主视频与音频即可。
+- 实时虚拟人的用户 ID 不对外约定，加入房间后订阅主视频与音频即可。
 
 ## 8. 线程与生命周期
 

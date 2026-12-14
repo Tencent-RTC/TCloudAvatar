@@ -1,4 +1,4 @@
-# Avatar SDK for iOS — Demo
+# Real-Time Avatar SDK for iOS — Demo
 
 A self-contained iOS project that verifies the `sdk/TCloudAvatar.xcframework` from this
 delivery package: create task → wait until live → join the room and subscribe → drive with

@@ -17,7 +17,7 @@ Pass the `voice_type` value below as `voiceId` when creating a task; you can als
 3. `voice_type` is case-sensitive. Copy it exactly as shown.
 4. The speech model cannot be changed after creation; at runtime you can only switch to another voice of the **same model**.
 
-## Avatar Realtime (provider=qwen_omni)
+## Real-Time Avatar (provider=qwen_omni)
 
 Except for the Chinese accent/dialect column, all voices below support the same set of languages:
 
@@ -82,7 +82,7 @@ English, French, German, Russian, Italian, Spanish, Portuguese, Japanese, Korean
 | 雅娜 Bea | Bea | A sweet Filipina girl who loves coffee | Chinese |
 | 思怡 Chloe | Chloe | A Malaysian white-collar woman | Chinese |
 
-## Avatar Realtime (provider=doubao, China mainland environment)
+## Real-Time Avatar (provider=doubao, China mainland environment)
 
 | Voice name | voice_type | Scenario | Supported languages or dialects |
 |---|---|---|---|
