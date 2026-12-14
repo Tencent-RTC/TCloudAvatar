@@ -1,6 +1,6 @@
 # tcloud_avatar
 
-Tencent Cloud Avatar (数字人) SDK for Flutter — Android and iOS.
+Tencent Cloud Real-Time Avatar (实时虚拟人) SDK for Flutter — Android and iOS.
 
 - Task lifecycle: create, wait, state, join information, commands, stop.
 - Realtime call client: room join, subscription, rendering, microphone.

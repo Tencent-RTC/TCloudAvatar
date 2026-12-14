@@ -19,10 +19,10 @@ AVATAR_ENDPOINT=https://your-endpoint.example.com node serve.mjs
 
 | 字段 | 说明 |
 |---|---|
-| AppId / UserId | 控制面鉴权身份 |
+| AppId / UserId | 任务管理鉴权身份 |
 | Secret | TRTC SDK SecretKey，仅在本页本地用于计算 userSig，不会上传 |
 | Persona | 人设，必填 |
-| ImageUri / Avatar Id | 二选一 |
+| ImageUri / 实时虚拟人 ID | 二选一 |
 | TTS Provider | `doubao`（支持指定播报）或 `qwen_omni`（支持对话） |
 | VoiceId | 音色 |
 
@@ -33,7 +33,7 @@ AVATAR_ENDPOINT=https://your-endpoint.example.com node serve.mjs
 
 ## 操作提示
 
-- 数字人**不会自动说话**，需要「发送对话」「指定播报」或「触发动作」。
+- 实时虚拟人**不会自动说话**，需要「发送对话」「指定播报」或「触发动作」。
 - 页面右上角可切换中英文，默认跟随浏览器语言；也可用 `?lang=zh` / `?lang=en` 固定。
 - 指令能力受 Provider 约束：对话仅 `qwen_omni`，播报仅 `doubao`。
 - 如果浏览器拦截了自动播放，会出现「点击开启声音」按钮。

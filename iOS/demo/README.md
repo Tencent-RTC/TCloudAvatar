@@ -1,4 +1,4 @@
-# 数字人 Avatar iOS Demo
+# 实时虚拟人 iOS Demo
 
 本目录是可独立构建的 demo 工程，用来验证交付包里的 `sdk/TCloudAvatar.xcframework`：
 建任务 → 等待开播 → 进房订阅 → 指令驱动 → 结束。

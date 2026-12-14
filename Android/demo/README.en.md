@@ -1,4 +1,4 @@
-# Avatar SDK for Android — Demo
+# Real-Time Avatar SDK for Android — Demo
 
 A self-contained Android project that verifies the `sdk/tcloud-avatar-android-release.aar`
 from this delivery package: create task → wait until live → join the room and subscribe →

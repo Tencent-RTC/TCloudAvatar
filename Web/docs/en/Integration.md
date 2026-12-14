@@ -1,22 +1,24 @@
-# Avatar Web SDK · Integration Guide
+# Real-Time Avatar Web SDK · Integration Guide
 
 
-`tcloud-avatar-web` consists of two links. Decide what each side owns before integrating:
+`tcloud-avatar-web` consists of two parts. Understand what core functionality each side is responsible for before integrating:
 
-- **Control plane**: create the digital-human task, wait until live, keep-alive, send commands, stop billing.
-- **Realtime link**: join the RTC room, subscribe to the digital human's video and audio, microphone uplink, rendering.
+- **Task management**: create the real-time avatar task, wait until live, keep-alive, send commands, stop billing.
+- **Audio/video link**: join the RTC room, subscribe to the real-time avatar's video and audio, microphone uplink, rendering.
 
-The control plane is always handled by the SDK. The realtime link has two integration modes:
+**Task management** is always handled by the SDK.
 
-| Mode | Trigger | Who owns the realtime link |
+**Audio/video link** has two integration modes:
+
+| Mode | Trigger | Who owns the audio/video link |
 |---|---|---|
-| **Mode A: full chain** | `videoContainer` is set | The SDK's built-in room layer |
-| **Mode B: control plane only** | `videoContainer` is not set | Your own stack, using `client.joinInfo` |
+| **Mode A: built-in link integration** | `videoContainer` is set | The SDK's built-in room layer |
+| **Mode B: self-built link integration** | `videoContainer` is not set | Your own stack, using `client.joinInfo` |
 
 ## 1. Requirements
 
+- **Built-in link integration** requires a separate integration with the real-time audio/video SDK `trtc-sdk-v5` (currently only TRTC SDK is supported, Version >= 5.19).
 - A modern browser (ES2020, ES modules, `fetch`)
-- Mode A requires the real-time audio/video SDK `trtc-sdk-v5` (>= 5.19), included in one of two ways:
 
 ```html
 <!-- Mode A-1: CDN (recommended, zero config) -->
@@ -29,13 +31,13 @@ import TRTC from 'trtc-sdk-v5'
 import { TCloudAvatar, TCloudAvatarOptions, TCloudAvatarRtcInfo } from 'tcloud-avatar-web'
 ```
 
-Mode B does not require the real-time audio/video SDK.
+**Self-built link integration** does not require a separate integration with the real-time audio/video SDK.
 
-## 2. Integration Modes and the Two Links
+## 2. Integration Modes and Responsibilities
 
 ### 2.1 Responsibilities
 
-| | Control plane | Realtime link |
+| | Task management | Audio/video link |
 |---|---|---|
 | What it does | Create the task, wait until live, keep-alive, commands, stop billing | Join the room, subscribe to the avatar's video and audio, microphone uplink, rendering, reconnection |
 | Credentials | `rtcInfo.userId` / `rtcInfo.userSig` | `client.joinInfo`'s `userId` / `channelId` / `token` |
@@ -44,20 +46,20 @@ Mode B does not require the real-time audio/video SDK.
 
 The two credential sets must never be mixed. `client.joinInfo` is the only hand-off point between them.
 
-### 2.2 Mode A: Full Chain
+### 2.2 Mode A: Built-in Link Integration
 
 Setting `videoContainer` enables the built-in room layer. After going live, the SDK automatically:
 
 - joins the room with the issued join information;
 - subscribes to the avatar's video, renders it into `videoContainer`, and plays the avatar's audio;
-- starts the microphone uplink so the digital human can hear the user;
+- starts the microphone uplink so the real-time avatar can hear the user;
 - reconnects and re-subscribes after a network drop.
 
 `videoContainer` sets the remote view container; `cameraContainer` sets the optional local camera preview.
 
-### 2.3 Mode B: Control Plane Only
+### 2.3 Mode B: Self-built Link Integration
 
-When `videoContainer` is not set, the SDK owns only the control plane:
+When `videoContainer` is not set, the SDK only handles task management:
 
 - `trtcSdk` is not required;
 - no room join, subscription, rendering, audio playback, or microphone uplink;
@@ -76,39 +78,39 @@ After `ACTIVE`, read `client.joinInfo` and handle joining, subscription, renderi
 
 ### 2.5 Integration Sequence
 
-#### 2.5.1 Mode A: Full Chain
+#### 2.5.1 Mode A: Built-in Link Integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Integrator app
     participant Server as Business server
-    participant SDK as Avatar SDK
+    participant SDK as Real-Time Avatar SDK
 
-    App->>Server: Request control-plane userSig
+    App->>Server: Request task-management userSig
     Server-->>App: userSig
     App->>SDK: createAvatarClient({ rtcInfo, ..., videoContainer })
     App->>SDK: Register state/error listeners, call start()
 
     SDK-->>App: onStateChange(ACTIVE) (live, billing starts)
-    SDK-->>App: Avatar video and audio (rendered into videoContainer)
+    SDK-->>App: Real-Time Avatar video and audio (rendered into videoContainer)
 
     App->>SDK: speak / sendText / action / interrupt
     App->>SDK: stop()
     SDK-->>App: onStateChange(ENDED) (billing stops)
 ```
 
-#### 2.5.2 Mode B: Control Plane Only
+#### 2.5.2 Mode B: Self-built Link Integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Integrator app
     participant Server as Business server
-    participant SDK as Avatar SDK
-    participant TRTC as TRTC SDK
+    participant SDK as Real-Time Avatar SDK
+    participant TRTC as RTC SDK
 
-    App->>Server: Request control-plane userSig
+    App->>Server: Request task-management userSig
     Server-->>App: userSig
     App->>SDK: createAvatarClient({ rtcInfo, ... }) without videoContainer
     App->>SDK: Register listeners, call start()
@@ -149,7 +151,7 @@ const options = new TCloudAvatarOptions({
   rtcInfo: new TCloudAvatarRtcInfo({
     appId: '1400000000',
     userId: 'user_001',
-    userSig: '<control-plane userSig>',
+    userSig: '<task-management userSig>',
   }),
   persona: 'You are Sweet Tina, warm and concise.',
   imageUrl: 'https://example.com/avatar.png',
@@ -192,7 +194,7 @@ In Mode A, after `ACTIVE` the SDK joins the room, subscribes to the remote video
 Both the microphone and camera require the join credential to allow publishing. A permission denial
 does not end the task; the error is reported through `onError`.
 
-### 3.4 Drive the Avatar
+### 3.4 Drive the Real-Time Avatar
 
 The avatar stays silent until driven (unless `welcomeMessage` is configured):
 
@@ -220,7 +222,7 @@ Unsupported combinations return `REJECTED` locally without sending a request.
 client.stop()   // sends the stop request (idempotent); observe TCloudAvatarTaskState.ENDED for completion
 ```
 
-## 4. Control Plane Only (Mode B)
+## 4. Self-built Link Integration (Mode B)
 
 ### 4.1 JoinInfo Hand-off
 
@@ -234,7 +236,7 @@ client.stop()   // sends the stop request (idempotent); observe TCloudAvatarTask
 | `token` | Join credential |
 | `tokenExpireAt` | Credential expiry (Unix seconds); 0 means not provided |
 
-The user ID used by the digital human is not part of the public contract; subscribe to the main video
+The user ID used by the real-time avatar is not part of the public contract; subscribe to the main video
 and audio streams that appear in the room.
 
 ```js
@@ -247,7 +249,7 @@ client.setOnStateChangeListener((state) => {
 
 ### 4.2 Responsibilities of the Self-Managed Link
 
-In Mode B, the integrator implements all of the following:
+In Mode B, the integrator implements all of the following on their own:
 
 - joining the room with `client.joinInfo`;
 - subscribing to the avatar's video and audio, including autoplay handling;
@@ -266,11 +268,10 @@ The SDK still owns task creation, keep-alive, commands, and stopping.
 
 ## 5. Seven Things You Must Know
 
-1. **Two different credentials.** Control-plane requests use `rtcInfo.userId` /
+1. **Two different credentials.** Task-management requests use `rtcInfo.userId` /
    `rtcInfo.userSig`. Room joining uses the server-issued join information: Mode A uses it
    automatically, Mode B reads it from `client.joinInfo`.
-2. **Keep-alive is vital.** The SDK sends a heartbeat every 5 seconds while live; the
-   service ends the task after 30 seconds without one. Avoid long main-thread stalls.
+2. **Keep-alive is vital.** The SDK sends a heartbeat every 5 seconds while live; the service ends the task after 30 seconds without one. Avoid long main-thread stalls.
 3. **Signatures expire.** If your `userSig` is shorter-lived than the session, use
    `userSigProvider`: it is called before every request and must return a **cached**
    current signature (do not perform network I/O in the callback).
@@ -283,7 +284,7 @@ The SDK still owns task creation, keep-alive, commands, and stopping.
 6. **The microphone uplink starts automatically after joining (Mode A).** The first start triggers
    the browser's microphone permission prompt, and the join credential must allow publishing.
    Use `client.setMicrophoneMuted(true/false)` to mute/resume and `client.isMicrophoneMuted()`
-   to read the state. A failure does not end the task, but the digital human cannot hear the
+   to read the state. A failure does not end the task, but the real-time avatar cannot hear the
    user; the error is reported through `onError`.
 7. **The camera is off by default (Mode A).** When enabled, it is published to the room for video
    interaction; the local preview renders into `cameraContainer`, and the first enable triggers
@@ -372,7 +373,7 @@ Action sent: ModifyAvatarEffect (textControl)
 KeepAlive: ok (status=on_live)
 ```
 
-Mode B does not emit `Joined the TRTC room` or `Microphone uplink started`; realtime-link logs belong to your own implementation.
+Mode B does not emit `Joined the TRTC room` or `Microphone uplink started`; audio/video-link logs belong to your own implementation.
 
 Failure lines carry the error code and RequestId:
 
@@ -402,7 +403,7 @@ its own engine.
 **How do I mute the microphone?**
 In Mode A, the SDK starts the microphone uplink automatically after joining. Call
 `client.setMicrophoneMuted(true)` to mute and `false` to resume. The first start triggers the
-browser permission prompt; if it fails, the task still works but the digital human cannot hear
+browser permission prompt; if it fails, the task still works but the real-time avatar cannot hear
 the user. In Mode B, the microphone is controlled by your own implementation.
 
 **Audio only?** Not supported in this version; the avatar always provides video + audio.

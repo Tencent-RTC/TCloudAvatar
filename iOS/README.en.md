@@ -1,6 +1,6 @@
 [简体中文](./README.md) | English
 
-# Avatar SDK for iOS · Delivery package
+# Real-Time Avatar SDK for iOS · Delivery package
 
 
 　Version: **1.4.1**
@@ -63,7 +63,7 @@ client.onErrorListener = ^(NSString *message, TCloudAvatarError *error) { /* han
 [client start];
 ```
 
-Without `videoContainer` the SDK keeps the control-plane-only behaviour and exposes
+Without `videoContainer` the SDK only handles task management and exposes
 `joinInfo` for your own RTC stack.
 
 ## Requirements

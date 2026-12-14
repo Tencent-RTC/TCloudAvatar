@@ -1,4 +1,4 @@
-# 数字人 Avatar Android SDK 接口文档
+# 实时虚拟人 Android SDK 接口文档
 
 
 > SDK 版本：1.4.1
@@ -6,9 +6,9 @@
 
 ## 1. 概述
 
-数字人 Avatar Android SDK 封装数字人任务的完整流程：创建任务、等待开播、自动进房、订阅渲染、麦克风/摄像头控制、断线重连、指令下发与结束任务。
+实时虚拟人 Android SDK 封装实时虚拟人任务的完整流程：创建任务、等待开播、自动进房、订阅渲染、麦克风/摄像头控制、断线重连、指令下发与结束任务。
 
-设置 `videoContainer` 后房间层自动工作（TRTC 由宿主提供）；不设置时退化为纯控制面，衔接点是
+设置 `videoContainer` 后房间层自动工作（TRTC 由宿主提供）；不设置时退化为仅任务管理，衔接点是
 `TCloudAvatarClient.getJoinInfo()` 返回的进房信息。接入流程与注意事项请参见《集成文档》。
 
 ## 2. 接口概览
@@ -22,7 +22,7 @@
 | `client.setLogger(logger)` | 设置诊断日志 |
 | `client.updateSession()` / `updatePersona()` / `updateVoice()` | 更新会话配置 |
 | `client.switchAvatar()` / `resetPose()` | 切换形象与复位 |
-| `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动数字人 |
+| `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动实时虚拟人 |
 | `client.getJoinInfo()` | 获取进房信息 |
 | `client.setMicrophoneMuted(boolean[, listener])` | 静音/恢复麦克风（需启用房间层） |
 | `client.isMicrophoneMuted()` | 麦克风是否静音 |
@@ -36,7 +36,7 @@
 |---|---|---|
 | `TCloudAvatar` | class | 入口类 |
 | `TCloudAvatarOptions` | class | 创建参数 |
-| `TCloudAvatarRtcInfo` | class | 控制面鉴权信息 |
+| `TCloudAvatarRtcInfo` | class | 任务管理鉴权信息 |
 | `TCloudAvatarClient` | class | 客户端 |
 | `TCloudAvatarJoinInfo` | class | 服务端开播后下发的进房信息 |
 | `TCloudAvatarTaskState` | enum | 任务状态 |
@@ -65,7 +65,7 @@ dependencies {
 
 ### 3.2 TCloudAvatar.createAvatarClient(options)
 
-创建数字人客户端。该接口**同步返回** `TCloudAvatarClient`（状态为 `IDLE`），只完成参数校验与对象装配，不发起网络请求；调用 `client.start()` 后才开始创建任务。
+创建实时虚拟人客户端。该接口**同步返回** `TCloudAvatarClient`（状态为 `IDLE`），只完成参数校验与对象装配，不发起网络请求；调用 `client.start()` 后才开始创建任务。
 
 参数不合法时返回 `null`（同步校验，不触发监听器）。
 
@@ -73,9 +73,9 @@ dependencies {
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 控制面鉴权信息 |
+| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权信息 |
 | `persona` | String | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | String | 二选一 | 已生成数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
+| `resourceId` | String | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
 | `imageUrl` | String | 二选一 | 形象图地址，公网 `http(s)` |
 | `welcomeMessage` | String | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | 语音模型，`TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`），创建后不可修改 |
@@ -106,15 +106,15 @@ dependencies {
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `appId` | String | 是 | 音视频应用的 SDKAppID |
-| `userId` | String | 是 | 控制面鉴权身份，1~32 个字符，仅字母、数字、下划线、连字符 |
-| `userSig` | String | 条件必填 | 控制面鉴权签名；未提供 `userSigProvider` 时必填 |
+| `userId` | String | 是 | 任务管理鉴权身份，1~32 个字符，仅字母、数字、下划线、连字符 |
+| `userSig` | String | 条件必填 | 任务管理鉴权签名；未提供 `userSigProvider` 时必填 |
 | `userSigProvider` | `TCloudAvatarUserSigProvider` | 条件必填 | 签名获取函数，每个请求前调用 |
 
 #### 3.2.3 返回参数
 
 | 类型 | 说明 |
 |---|---|
-| `TCloudAvatarClient` | 数字人客户端；参数不合法时返回 `null` |
+| `TCloudAvatarClient` | 实时虚拟人客户端；参数不合法时返回 `null` |
 
 #### 3.2.4 示例
 
@@ -123,7 +123,7 @@ TCloudAvatarOptions options = new TCloudAvatarOptions()
         .setRtcInfo(new TCloudAvatarRtcInfo()
                 .setAppId("1400000000")
                 .setUserId("user_001")
-                .setUserSig("<控制面鉴权签名>"))
+                .setUserSig("<任务管理鉴权签名>"))
         .setPersona("你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。")
         .setImageUrl("https://example.com/avatar.png")
         .setWelcomeMessage("热情打招呼")
@@ -173,11 +173,11 @@ client.start();
 client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4"));
 ```
 
-`resourceId` 是数字人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
+`resourceId` 是实时虚拟人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
 
 ### 4.5 复位
 
-`resetPose()` 让数字人回到默认姿态。
+`resetPose()` 让实时虚拟人回到默认姿态。
 
 ### 4.6 文本驱动
 
@@ -206,7 +206,7 @@ client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4
 
 ### 4.9 本地摄像头
 
-摄像头默认关闭。开启后会发布到房间，用于和数字人做视频交互；第一次开启会请求摄像头权限。本地预览渲染到 `cameraContainer`；未提供容器时只发布、不显示本地小窗。
+摄像头默认关闭。开启后会发布到房间，用于和实时虚拟人做视频交互；第一次开启会请求摄像头权限。本地预览渲染到 `cameraContainer`；未提供容器时只发布、不显示本地小窗。
 
 | 方法 | 说明 |
 |---|---|
@@ -261,7 +261,7 @@ client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4
 
 ## 6. 进房信息
 
-`TCloudAvatarJoinInfo` 由服务端在任务开播后下发，与控制面凭证是两把钥匙：
+`TCloudAvatarJoinInfo` 由服务端在任务开播后下发，与任务管理凭证是两把钥匙：
 
 | 字段 | 说明 |
 |---|---|
@@ -271,7 +271,7 @@ client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4
 | `getToken()` | 进房凭证 |
 | `getTokenExpireAt()` | 凭证过期时间（Unix 秒）；0 表示未给出 |
 
-数字人使用的用户 ID 不作为对外约定；订阅房间中出现的主视频与音频即可。
+实时虚拟人使用的用户 ID 不作为对外约定；订阅房间中出现的主视频与音频即可。
 
 ## 7. 线程与生命周期
 

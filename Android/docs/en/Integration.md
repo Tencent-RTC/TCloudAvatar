@@ -1,22 +1,22 @@
-# Avatar Android SDK · Integration Guide
+# Real-Time Avatar Android SDK · Integration Guide
 
 
-`tcloud-avatar-android` consists of two links. Decide what each side owns before integrating:
+`tcloud-avatar-android` consists of two parts. Decide what each side owns before integrating:
 
-- **Control plane**: create the digital-human task, wait until live, keep-alive, send commands, stop billing.
-- **Realtime link**: join the RTC room, subscribe to the digital human's video and audio, microphone uplink, rendering.
+- **Task management**: create the real-time avatar task, wait until live, keep-alive, send commands, stop billing.
+- **Audio/video link**: join the RTC room, subscribe to the real-time avatar's video and audio, microphone uplink, rendering.
 
-The control plane is always handled by the SDK. The realtime link has two integration modes:
+Task management is always handled by the SDK. The audio/video link has two integration modes:
 
-| Mode | Who owns the realtime link | When to use |
+| Mode | Who owns the audio/video link | When to use |
 |---|---|---|
-| **Mode A: full chain** | The SDK's built-in room layer | You want an out-of-the-box integration |
-| **Mode B: control plane only** | Your own stack, using `getJoinInfo()` | You already have an RTC stack |
+| **Mode A: built-in link integration** | The SDK's built-in room layer | You want an out-of-the-box integration |
+| **Mode B: self-built link integration** | Your own stack, using `getJoinInfo()` | You already have an RTC stack |
 
 ## 1. Requirements
 
 - Android minSdk 21, Java 8 syntax
-- The control plane uses platform capabilities (JSON and networking) with no third-party dependencies
+- Task management uses platform capabilities (JSON and networking) with no third-party dependencies
 - Runtime permissions: `RECORD_AUDIO` and `CAMERA` are requested by the host (Mode A only)
 
 ### 1.1 Adding the SDK
@@ -39,7 +39,7 @@ dependencies {
 }
 ```
 
-TRTC is not on Maven Central; use the Tencent mirror:
+`LiteAVSDK_TRTC` is published on Maven Central, so no extra repository is needed if `mavenCentral()` is already declared. However, Maven Central is often slow or unreachable from mainland China, so adding the Tencent Cloud mirror (which proxies Maven Central) is recommended:
 
 ```gradle
 repositories {
@@ -47,11 +47,13 @@ repositories {
 }
 ```
 
-## 2. Integration Modes and the Two Links
+> With AGP 7.0+, declare repositories in `dependencyResolutionManagement` in `settings.gradle`.
+
+## 2. Integration Modes and Responsibilities
 
 ### 2.1 Responsibilities
 
-| | Control plane | Realtime link |
+| | Task management | Audio/video link |
 |---|---|---|
 | What it does | Create the task, wait until live, keep-alive, commands, stop billing | Join the room, subscribe to the avatar's video and audio, microphone uplink, rendering, reconnection |
 | Credentials | `rtcInfo.userId` / `rtcInfo.userSig` | `getJoinInfo()`'s `userId` / `channelId` / `token` |
@@ -60,20 +62,20 @@ repositories {
 
 The two credential sets must never be mixed. `getJoinInfo()` is the only hand-off point between them.
 
-### 2.2 Mode A: Full Chain
+### 2.2 Mode A: Built-in Link Integration
 
 Setting `videoContainer` enables the built-in room layer. After `ACTIVE`, the SDK automatically:
 
 - joins the room with the server-issued join information;
 - subscribes to the avatar's video, renders it into `videoContainer`, and plays the avatar's audio;
-- starts the microphone uplink so the digital human can hear the user;
+- starts the microphone uplink so the real-time avatar can hear the user;
 - reconnects and re-subscribes after a network drop.
 
 `cameraContainer` sets the optional local camera preview.
 
-### 2.3 Mode B: Control Plane Only
+### 2.3 Mode B: Self-Built Link Integration
 
-When `videoContainer` is not set, the SDK owns only the control plane:
+When `videoContainer` is not set, the SDK only handles task management:
 
 - it does not touch any real-time audio/video library; the host does not need TRTC;
 - no room join, subscription, rendering, audio playback, or microphone uplink;
@@ -91,39 +93,39 @@ After `ACTIVE`, read `getJoinInfo()` and handle joining, subscription, rendering
 
 ### 2.5 Integration Sequence
 
-#### 2.5.1 Mode A: Full Chain
+#### 2.5.1 Mode A: Built-in Link Integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Integrator app
     participant Server as Business server
-    participant SDK as Avatar SDK
+    participant SDK as Real-Time Avatar SDK
 
-    App->>Server: Request control-plane userSig
+    App->>Server: Request task-management userSig
     Server-->>App: userSig
     App->>SDK: createAvatarClient({ rtcInfo, ..., videoContainer })
     App->>SDK: Register state/error listeners, call start()
 
     SDK-->>App: onStateChange(ACTIVE) (live, billing starts)
-    SDK-->>App: Avatar video and audio (rendered into videoContainer)
+    SDK-->>App: Real-Time Avatar video and audio (rendered into videoContainer)
 
     App->>SDK: speak / sendText / action / interrupt
     App->>SDK: stop()
     SDK-->>App: onStateChange(ENDED) (billing stops)
 ```
 
-#### 2.5.2 Mode B: Control Plane Only
+#### 2.5.2 Mode B: Self-Built Link Integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Integrator app
     participant Server as Business server
-    participant SDK as Avatar SDK
+    participant SDK as Real-Time Avatar SDK
     participant TRTC as TRTC SDK
 
-    App->>Server: Request control-plane userSig
+    App->>Server: Request task-management userSig
     Server-->>App: userSig
     App->>SDK: createAvatarClient({ rtcInfo, ... }) without videoContainer
     App->>SDK: Register listeners, call start()
@@ -143,7 +145,7 @@ sequenceDiagram
     App->>TRTC: Release the room
 ```
 
-## 3. Full Chain (Mode A)
+## 3. Built-in Link Integration (Mode A)
 
 ### 3.1 Create and Wait
 
@@ -152,7 +154,7 @@ TCloudAvatarOptions options = new TCloudAvatarOptions()
         .setRtcInfo(new TCloudAvatarRtcInfo()
                 .setAppId("1400000000")
                 .setUserId("user_001")
-                .setUserSig("<control-plane userSig>"))
+                .setUserSig("<task-management userSig>"))
         .setPersona("You are Sweet Tina, warm and concise.")
         .setImageUrl("https://example.com/avatar.png")
         .setWelcomeMessage("Greet the audience warmly")
@@ -192,7 +194,7 @@ client.setOnStateChangeListener((state, endReason) -> {
 
 `setMicrophoneMuted` / `setCameraEnabled` queue until the room is ready, then execute. Reconnection and re-subscription are automatic.
 
-### 3.3 Drive the Avatar
+### 3.3 Drive the Real-Time Avatar
 
 ```java
 client.speak("Hello everyone, welcome to the stream");   // doubao (TCloudAvatarTtsModel.DOUBAO)
@@ -218,7 +220,7 @@ Unsupported combinations return `REJECTED` locally without sending a request.
 client.stop();   // idempotent; observe the ENDED state for completion
 ```
 
-## 4. Control Plane Only (Mode B)
+## 4. Self-Built Link Integration (Mode B)
 
 ### 4.1 JoinInfo Hand-off
 
@@ -237,7 +239,7 @@ TCloudAvatarJoinInfo rtc = client.getJoinInfo();
 | `getToken()` | Join credential |
 | `getTokenExpireAt()` | Credential expiry (Unix seconds); 0 means not provided |
 
-The user ID used by the digital human is not part of the public contract; subscribe to the main video
+The user ID used by the real-time avatar is not part of the public contract; subscribe to the main video
 and audio streams that appear in the room.
 
 ### 4.2 Responsibilities of the Self-Managed Link

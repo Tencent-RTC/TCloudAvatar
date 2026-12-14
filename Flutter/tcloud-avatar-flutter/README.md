@@ -2,15 +2,15 @@
 
 **简体中文** | [English](README.en.md)
 
-数字人 Avatar Flutter SDK，支持 Android 与 iOS，提供从创建数字人任务到实时音视频通话的完整能力。
+实时虚拟人 Flutter SDK，支持 Android 与 iOS，提供从创建实时虚拟人任务到实时音视频通话的完整能力。
 
 ## 功能
 
-- 创建数字人任务并等待开播
-- 加入数字人房间，订阅并渲染画面与声音
-- 本地麦克风上行，与数字人语音对话
+- 创建实时虚拟人任务并等待开播
+- 加入实时虚拟人房间，订阅并渲染画面与声音
+- 本地麦克风上行，与实时虚拟人语音对话
 - 文本驱动：播报、对话、动作、打断
-- 实时通话客户端与数字人渲染组件，界面完全可自定义
+- 实时通话客户端与实时虚拟人渲染组件，界面完全可自定义
 - 示例工程包含完整的 1V1 通话页（权限、状态、静音、挂断）
 - 结束任务并停止计费
 
@@ -57,7 +57,7 @@ final options = TCloudAvatarOptions(
 final client = TCloudAvatarRealtime.createRealtimeClient(options);
 await client.start();
 
-// 在页面中渲染数字人：
+// 在页面中渲染实时虚拟人：
 TCloudAvatarRealtimeView(client: client);
 
 // 通话结束时：

@@ -1,13 +1,13 @@
-# Avatar Flutter SDK · Integration Guide
+# Real-Time Avatar Flutter SDK · Integration Guide
 
 > SDK version: 1.4.1
 > Platforms: Flutter (Android / iOS)
 
 ## 1. Overview
 
-The Avatar Flutter SDK provides an end-to-end path from creating a digital-human task to a real-time audio/video call:
+The Real-Time Avatar Flutter SDK provides an end-to-end path from creating a real-time avatar task to a real-time audio/video call:
 
-- Create a digital-human task and wait until it goes live
+- Create a real-time avatar task and wait until it goes live
 - Join the avatar room, subscribe to and render the avatar
 - Publish the local microphone and talk to the avatar
 - Drive the avatar with text: speak, chat, action, interrupt
@@ -17,20 +17,20 @@ The SDK provides task management, the realtime call client and the avatar
 render widget. The call UI is implemented by the host app. The bundled
 example app contains a complete 1:1 call page for reference.
 
-## 2. Integration Approaches: Two Chains
+## 2. Integration Approaches: Responsibilities
 
-### 2.1 Responsibilities of the two chains
+### 2.1 Responsibilities
 
-| | Control plane | Realtime chain |
+| | Task management | Audio/video link |
 |---|---|---|
 | What it does | Create the task, wait until live, keep-alive, commands, stop billing | Join the room, subscribe to the avatar, publish the microphone, render, reconnect |
 | Credential | `rtcInfo.userId` / `rtcInfo.userSig` | `userId` / `channelId` / `token` from `joinInfo` |
 | Available | After `start()` | After the task state becomes `active` |
-| Owner | SDK | Model A: SDK; Model B: your app |
+| Owner | SDK | Mode A: SDK; Mode B: your app |
 
 The two credentials are not interchangeable. `joinInfo` is the only hand-off point between them.
 
-### 2.2 Model A: Full-chain integration (recommended)
+### 2.2 Mode A: Built-in link integration (recommended)
 
 Use `TCloudAvatarRealtimeClient`. When `start()` completes, the SDK has already:
 
@@ -41,7 +41,7 @@ Use `TCloudAvatarRealtimeClient`. When `start()` completes, the SDK has already:
 
 Your app only prepares the options, places the render widget, and handles UI state.
 
-### 2.3 Model B: Control plane only
+### 2.3 Mode B: Self-built link integration
 
 Use `TCloudAvatarClient` without the render widget:
 
@@ -53,22 +53,22 @@ Use `TCloudAvatarClient` without the render widget:
 
 | Your situation | Recommendation |
 |---|---|
-| You only need to display the avatar and are happy to let the SDK manage the room and microphone | Model A |
-| You already have your own real-time media stack, room lifecycle, or rendering layer | Model B |
-| You need other members in the same room or a custom layout | Model B |
+| You only need to display the avatar and are happy to let the SDK manage the room and microphone | Mode A |
+| You already have your own real-time media stack, room lifecycle, or rendering layer | Mode B |
+| You need other members in the same room or a custom layout | Mode B |
 
 ### 2.5 Access sequence
 
-#### 2.5.1 Model A: full chain
+#### 2.5.1 Mode A: built-in link integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Host app
     participant Server as Business server
-    participant SDK as Avatar SDK
+    participant SDK as Real-Time Avatar SDK
 
-    App->>Server: Request the control-plane userSig
+    App->>Server: Request the task-management userSig
     Server-->>App: userSig
     App->>SDK: TCloudAvatarRealtime.createRealtimeClient(options)
     App->>SDK: Listen to states, call start()
@@ -82,17 +82,17 @@ sequenceDiagram
     SDK-->>App: taskState = ended (billing stops)
 ```
 
-#### 2.5.2 Model B: control plane only
+#### 2.5.2 Mode B: self-built link integration
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Host app
     participant Server as Business server
-    participant SDK as Avatar SDK
+    participant SDK as Real-Time Avatar SDK
     participant RTC as Real-time media SDK
 
-    App->>Server: Request the control-plane userSig
+    App->>Server: Request the task-management userSig
     Server-->>App: userSig
     App->>SDK: TCloudAvatarClient.createAvatarClient(options)
     App->>SDK: Listen to states / errors, call start()
@@ -116,10 +116,10 @@ sequenceDiagram
 
 | Item | Description |
 |---|---|
-| Tencent Cloud account | Digital-human service activated |
+| Tencent Cloud account | Real-time avatar service activated |
 | SDKAppID | Real-time audio/video application ID |
 | SecretKey | Used **only on your server** to sign userSig; never ship it in the client |
-| Avatar | An asset-library resource ID (`resourceId`) or a public image URL (`imageUrl`) |
+| Real-Time Avatar | An asset-library resource ID (`resourceId`) or a public image URL (`imageUrl`) |
 | Voice | A built-in voice ID (`voiceId`) or a cloned voice ID (`voiceResourceId`) |
 | Flutter | 3.22 or later |
 | Dart | 3.4 or later |
@@ -272,7 +272,7 @@ See the [Voice List](VoiceList.md) for all available voices.
 
 ## 8. Starting the Call
 
-This section covers Model A (full-chain integration).
+This section covers Mode A (built-in link integration).
 
 ### 8.1 Request permission
 
@@ -335,11 +335,11 @@ Always call these on page disposal, back navigation, or error exit to avoid cont
 The bundled example app demonstrates two integration styles:
 
 - **Realtime example**: a complete 1:1 call page with permission handling, state display, mute, speaker, interrupt, and hang-up.
-- **Control-plane example**: uses only `TCloudAvatarClient` to create and manage the task, then automatically joins and renders the room with TRTC using `JoinInfo`. Ending the task leaves the room and stops billing. This is intended for customers who already have their own real-time media stack.
+- **Self-built link integration example**: uses only `TCloudAvatarClient` to create and manage the task, then automatically joins and renders the room with TRTC using `JoinInfo`. Ending the task leaves the room and stops billing. This is intended for customers who already have their own real-time media stack.
 
 ## 9. Advanced: Task Management
 
-This section covers Model B (control plane only). To integrate your own real-time media stack, use the task-management API to obtain the join information:
+This section covers Mode B (self-built link integration). To integrate your own real-time media stack, use the task-management API to obtain the join information:
 
 ```dart
 final client = TCloudAvatarClient.createAvatarClient(options);

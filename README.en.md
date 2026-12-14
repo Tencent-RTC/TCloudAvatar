@@ -1,6 +1,6 @@
 [简体中文](./README.md) | English
 
-# Avatar SDK
+# Real-Time Avatar SDK
 
 Umbrella entry point for the multi-platform SDK packages. Each platform lives in its own directory — **open the `README.md` inside the one you need**.
 

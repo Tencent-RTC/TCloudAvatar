@@ -1,4 +1,4 @@
-# 数字人 Avatar Web SDK 接口文档
+# 实时虚拟人 Web SDK 接口文档
 
 
 > 最近更新时间：2026-11-26
@@ -7,7 +7,7 @@
 
 ## 1. 概述
 
-数字人 Avatar Web SDK（`tcloud-avatar-web`）封装数字人任务的完整生命周期：创建任务、等待开播、加入实时音视频房间、订阅数字人音视频、保活、文本驱动和结束任务。
+实时虚拟人 Web SDK（`tcloud-avatar-web`）封装实时虚拟人任务的完整生命周期：创建任务、等待开播、加入实时音视频房间、订阅实时虚拟人音视频、保活、文本驱动和结束任务。
 
 本文档介绍 SDK 的对外接口、参数、返回值、状态与错误码。接入流程与注意事项请参见《集成文档》。
 
@@ -23,7 +23,7 @@
 | `client.setLogger(fn)` | 设置诊断日志 |
 | `client.updateSession()` / `updatePersona()` / `updateVoice()` | 更新会话配置 |
 | `client.switchAvatar()` / `resetPose()` | 切换形象与复位 |
-| `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动数字人 |
+| `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动实时虚拟人 |
 | `client.setMicrophoneMuted()` / `isMicrophoneMuted()` | 控制本地麦克风上行 |
 | `client.setCameraEnabled()` / `isCameraEnabled()` | 控制本地摄像头（默认关闭） |
 | `client.getJoinInfo()` | 获取进房信息（`ACTIVE` 后可用） |
@@ -66,7 +66,7 @@ import {
 
 ### 3.2 TCloudAvatar.createAvatarClient(options)
 
-创建数字人客户端。
+创建实时虚拟人客户端。
 
 该接口同步返回 `TCloudAvatarClient` 实例，此时客户端状态为 `TCloudAvatarTaskState.IDLE`。创建接口仅完成参数校验与对象初始化，不发起网络请求；调用 `client.start()` 后才开始创建任务。
 
@@ -76,10 +76,10 @@ import {
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 控制面鉴权与身份信息，见 3.2.2 |
+| `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权与身份信息，见 3.2.2 |
 | `persona` | string | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | string | 二选一 | 已生成数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
-| `imageUrl` | string | 二选一 | 数字人形象图地址，需为公网可访问的 `http(s)` 地址 |
+| `resourceId` | string | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
+| `imageUrl` | string | 二选一 | 实时虚拟人形象图地址，需为公网可访问的 `http(s)` 地址 |
 | `welcomeMessage` | string | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `ttsModel` | number | 是 | 语音模型，取值 `TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`）；创建后不可修改 |
 | `voiceId` | string | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
@@ -88,7 +88,7 @@ import {
 | `llmMaxTokens` | number | 否 | 单轮回复最大 token 数，取值范围 `[1, 65536]` |
 | `resolution` | string | 否 | 分辨率，取值 `TCloudAvatarResolution.P720`（默认）/ `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
 | `trtcSdk` | object | 否 | Web 专用：实时音视频 SDK **模块**（默认导出对象，不是引擎实例）；设置 `videoContainer` 时必填（或使用全局 `window.TRTC`） |
-| `videoContainer` | Element / string | 否 | Web 专用：数字人画面容器（元素或其 id）。**设置后启用内置房间层**（进房、订阅、渲染、音频播放、自动开麦）；省略时保持纯控制面，不接触实时链路 |
+| `videoContainer` | Element / string | 否 | Web 专用：实时虚拟人画面容器（元素或其 id）。**设置后启用内置房间层**（进房、订阅、渲染、音频播放、自动开麦）；省略时只做任务管理，不接触音视频链路 |
 | `cameraContainer` | Element / string | 否 | Web 专用：本地摄像头预览容器；仅在设置 `videoContainer` 时生效，省略时只发布、不显示本地小窗 |
 | `videoFit` | number | 否 | 画面填充方式，取值 `TCloudAvatarVideoFit.FIT`（默认）/ `COVER` / `FILL`，见 5.4 |
 | `moderation` | number | 否 | 内容审核策略，取值 `TCloudAvatarModerationLevel.STRICT` / `OFF`；默认 `STRICT`，见 5.7 |
@@ -110,8 +110,8 @@ import {
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `appId` | string | 是 | 实时音视频应用的 SDKAppID |
-| `userId` | string | 是 | 控制面鉴权身份，1~32 个字符，仅支持字母、数字、下划线、连字符 |
-| `userSig` | string | 条件必填 | 控制面鉴权签名；未提供 `userSigProvider` 时必填 |
+| `userId` | string | 是 | 任务管理鉴权身份，1~32 个字符，仅支持字母、数字、下划线、连字符 |
+| `userSig` | string | 条件必填 | 任务管理鉴权签名；未提供 `userSigProvider` 时必填 |
 | `userSigProvider` | function | 条件必填 | 签名获取函数，格式为 `(userId: string) => string`；每次请求前调用，提供后 `userSig` 可省略 |
 
 所有字段均可通过构造参数或同名 setter 设置。
@@ -120,7 +120,7 @@ import {
 
 | 类型 | 说明 |
 |---|---|
-| `TCloudAvatarClient` | 数字人客户端，接口见第 4 节 |
+| `TCloudAvatarClient` | 实时虚拟人客户端，接口见第 4 节 |
 
 #### 3.2.4 示例
 
@@ -138,7 +138,7 @@ const options = new TCloudAvatarOptions({
   rtcInfo: new TCloudAvatarRtcInfo({
     appId: '1400000000',
     userId: 'user_001',
-    userSig: '<控制面鉴权签名>',
+    userSig: '<任务管理鉴权签名>',
   }),
   persona: '你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。',
   imageUrl: 'https://example.com/avatar.png',
@@ -175,7 +175,7 @@ client.start()
 
 #### start()
 
-启动任务：创建数字人任务、轮询至开播，并加入实时音视频房间、开启麦克风上行。
+启动任务：创建实时虚拟人任务、轮询至开播，并加入实时音视频房间、开启麦克风上行。
 
 - 参数：无。
 - 返回：`TCloudAvatarClient`。
@@ -243,7 +243,7 @@ client.start()
 | `tokenExpireAt` | 凭证过期时间（Unix 秒）；`0` 表示未给出 |
 
 设置 `videoContainer` 时 SDK 已使用该信息进房，`joinInfo` 仅用于排障，不要重复进房；
-不设置 `videoContainer` 时它是控制面与实时链路之间的交接点。
+不设置 `videoContainer` 时它是任务管理与音视频链路之间的交接点。
 
 状态与结束原因通过 `setOnStateChangeListener` 获取（`ENDED` 时的 `info.endReason`），错误通过 `setOnErrorListener` 获取。需要展示时请在回调中保存最新值。
 
@@ -286,18 +286,18 @@ client.start()
 
 #### switchAvatar(options)
 
-切换数字人形象。
+切换实时虚拟人形象。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `options.resourceId` | string | 是 | 目标数字人资产 ID，填写「创建数字人资产」接口返回的 `ResourceId` |
+| `options.resourceId` | string | 是 | 目标实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
 | `options.videos` | string[] | 是 | 转场视频地址列表，1~10 个，需为 `http(s)` 地址 |
 
 返回：`TCloudAvatarUpdateResult`。
 
 #### resetPose()
 
-将数字人复位到闭口静息态。
+将实时虚拟人复位到闭口静息态。
 
 - 参数：无。
 - 返回：`TCloudAvatarUpdateResult`。
@@ -306,7 +306,7 @@ client.start()
 
 #### sendText(text, options)
 
-发送对话文本并触发数字人回复。仅 `ttsModel` 为 `TCloudAvatarTtsModel.QWEN_OMNI` 时支持。
+发送对话文本并触发实时虚拟人回复。仅 `ttsModel` 为 `TCloudAvatarTtsModel.QWEN_OMNI` 时支持。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -327,7 +327,7 @@ client.start()
 
 #### action(prompt)
 
-触发数字人动作。
+触发实时虚拟人动作。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -337,14 +337,14 @@ client.start()
 
 #### interrupt()
 
-打断数字人当前输出。
+打断实时虚拟人当前输出。
 
 - 参数：无。
 - 返回：`TCloudAvatarUpdateResult`。
 
 ### 4.6 本地麦克风
 
-进入房间后 SDK 会**自动开启麦克风上行**（数字人需要听到用户）。首次会触发浏览器的麦克风授权。
+进入房间后 SDK 会**自动开启麦克风上行**（实时虚拟人需要听到用户）。首次会触发浏览器的麦克风授权。
 
 > `ACTIVE` 表示已开播；进房与自动开麦随后异步完成。以 `isMicrophoneMuted()` 或 `onError` 的结果为准。
 
@@ -370,7 +370,7 @@ client.start()
 
 ### 4.7 本地摄像头
 
-摄像头**默认关闭**。开启后会发布到房间，用于和数字人做视频交互；第一次开启会触发浏览器的摄像头授权。
+摄像头**默认关闭**。开启后会发布到房间，用于和实时虚拟人做视频交互；第一次开启会触发浏览器的摄像头授权。
 本地预览渲染到 `cameraContainer`；未提供该容器时只发布、不显示本地小窗。
 
 > ⚠️ 与麦克风一样，进房凭证必须允许发布；权限不足或用户拒绝授权时，开启会 reject，但任务不受影响。
@@ -438,7 +438,7 @@ client.start()
 
 ### 5.4 TCloudAvatarVideoFit
 
-画面在容器内的填充方式。只影响渲染，不改变数字人输出分辨率。
+画面在容器内的填充方式。只影响渲染，不改变实时虚拟人输出分辨率。
 
 | 枚举成员 | 数值 | 说明 |
 |---|---|---|
@@ -464,7 +464,7 @@ client.start()
 
 ### 5.7 TCloudAvatarModerationLevel
 
-数字人内容审核策略。数值只用于对外 API，请求时由 SDK 转换为服务端识别的取值。
+实时虚拟人内容审核策略。数值只用于对外 API，请求时由 SDK 转换为服务端识别的取值。
 
 | 枚举成员 | 数值 | 说明 |
 |---|---|---|
@@ -505,19 +505,10 @@ client.start()
 
 1. **音色与语音模型必须匹配。** `doubao`（`TCloudAvatarTtsModel.DOUBAO`）与 `qwen_omni`（`TCloudAvatarTtsModel.QWEN_OMNI`）可用的音色不同。音色不匹配时任务可以创建成功，但不会产生语音，也不会返回错误。`voiceId` 与克隆音色 `voiceResourceId` 至少提供一个；不确定时选一个与模型匹配的音色（示例页留空会自动填入推荐音色）。
 2. **语音模型创建后不可修改。** `ttsModel` 在任务创建时确定，运行期只能修改音色。
-3. **两套凭证不能混用。** 控制面请求使用 `rtcInfo.userId` / `rtcInfo.userSig`；加入房间使用服务端下发的进房信息 `UserId` / `Token` / `ChannelId`：设置 `videoContainer` 时由 SDK 自动使用，否则通过 `getJoinInfo()` 交给接入方。
+3. **两套凭证不能混用。** 任务管理请求使用 `rtcInfo.userId` / `rtcInfo.userSig`；加入房间使用服务端下发的进房信息 `UserId` / `Token` / `ChannelId`：设置 `videoContainer` 时由 SDK 自动使用，否则通过 `getJoinInfo()` 交给接入方。
 4. **保活是任务存续的必要条件。** SDK 在开播后每 5 秒自动发送保活；服务端 30 秒未收到保活会结束任务。
 5. **签名有效期。** `userSig` 有效期短于任务时长时，请使用 `rtcInfo.userSigProvider`，每次请求前返回缓存的最新签名。
 6. **计费时机。** 任务开播（状态变为 `ACTIVE`）后开始计费；调用 `stop()` 或服务端结束任务后停止计费。任务为一次性对象，结束后不能再次启动。
 7. **自动播放策略。** 浏览器可能拦截远端音频自动播放，此时会触发 `setOnAutoplayBlockedListener`；请在用户手势中调用回调参数中的 `resume()`。
-8. **画面与房间层。** 设置 `videoContainer` 时 SDK 进房、渲染画面、播放音频并自动开麦；不设置时保持纯控制面，不接触实时链路，进房信息通过 `getJoinInfo()` 取得。填充方式由 `videoFit` 控制，默认 `FIT`（完整显示）。
+8. **画面与房间层。** 设置 `videoContainer` 时 SDK 进房、渲染画面、播放音频并自动开麦；不设置时只做任务管理，不接触音视频链路，进房信息通过 `getJoinInfo()` 取得。填充方式由 `videoFit` 控制，默认 `FIT`（完整显示）。
 
-## 8. 更新历史
-
-| 版本 | 更新时间 | 更新说明 |
-|---|---|---|
-| 1.4.1 | 2026-11-26 | 实时链路门控与 Android / iOS 对齐：设置 `videoContainer` 时才启用内置房间层（进房、订阅、渲染、音频播放、自动开麦）；不设置时保持纯控制面，不再自动进房、播放音频或开启麦克风。新增 `client.joinInfo` / `getJoinInfo()`。 |
-| 1.4.0 | 2026-11-23 | 全球区域启用独立后端：`region` 选择 `TCloudAvatarRegion.GLOBAL` 时使用新的接入地址；默认（中国大陆）区域不变。 |
-| 1.3.0-beta | 2026-11-20 | 切换正式环境协议：语音模型字段改为整型 `ttsModel`；形象字段改为 `resourceId` / `imageUrl`；开场白改为 `welcomeMessage`；移除参考图、待机动作、VAD、语速与语言参数；指令收敛为「切换形象 / 复位 / 播报 / 对话 / 动作 / 打断」。诊断日志：任务日志统一带 TaskId 前缀，指令日志补充错误码与 RequestId；`RTC info` 等门面日志也走 `setLogger` 通道。 |
-| 1.2.0-beta | 2026-11-10 | Beta 测试版：提供数字人任务创建、进房订阅、文本驱动、麦克风/摄像头控制与结束。 |
-| 1.1.0 | 2026-11-08 | 首次对外发布。公开枚举采用数值枚举；监听器与日志通过客户端对象设置，创建后显式调用 `start()` |

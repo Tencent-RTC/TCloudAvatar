@@ -1,6 +1,6 @@
 简体中文 | [English](./README.en.md)
 
-# 数字人 Avatar iOS SDK · 交付包
+# 实时虚拟人 iOS SDK · 交付包
 
 
 　版本：**1.4.1**
@@ -60,7 +60,7 @@ client.onErrorListener = ^(NSString *message, TCloudAvatarError *error) { /* 错
 [client start];
 ```
 
-不设置 `videoContainer` 时保持纯控制面行为：只做控制面，用 `joinInfo` 自行接入音视频栈。
+不设置 `videoContainer` 时即自建链路接入：SDK 只负责任务管理，用 `joinInfo` 自行接入音视频栈。
 
 ## 要求
 

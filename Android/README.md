@@ -1,4 +1,4 @@
-# 数字人 Avatar Android SDK · 交付包
+# 实时虚拟人 Android SDK · 交付包
 
 
 
@@ -33,7 +33,7 @@ SDK 内置了房间层（进房、订阅、渲染、麦克风/摄像头、断线
 
 ```groovy
 repositories {
-    // TRTC 不在 Maven Central 上
+    // TRTC 在 Maven Central 上；国内网络慢时加腾讯云镜像加速（该镜像代理 Maven Central）
     maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }
 }
 dependencies {
@@ -66,7 +66,7 @@ client.setOnErrorListener((message, error) -> { /* 错误处理 */ });
 client.start();
 ```
 
-不设置 `videoContainer` 时保持纯控制面行为：只做控制面，用 `getJoinInfo()` 自行接入音视频栈。
+不设置 `videoContainer` 时即自建链路接入：SDK 只负责任务管理，用 `getJoinInfo()` 自行接入音视频栈。
 
 ## 要求
 

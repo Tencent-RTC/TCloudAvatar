@@ -1,4 +1,4 @@
-# Avatar iOS SDK API Reference
+# Real-Time Avatar iOS SDK API Reference
 
 
 > SDK version: 1.4.1
@@ -6,9 +6,9 @@
 
 ## 1. Overview
 
-The Avatar iOS SDK covers the complete digital-human flow: creating the task, waiting until it goes live, joining the room, subscribing and rendering, microphone/camera control, reconnection, sending commands and ending it.
+The Real-Time Avatar iOS SDK covers the complete real-time avatar flow: creating the task, waiting until it goes live, joining the room, subscribing and rendering, microphone/camera control, reconnection, sending commands and ending it.
 
-With `videoContainer` set the built-in room layer runs automatically (TRTC is provided by the host). Without it the SDK falls back to control-plane only; the hand-off point is the join information returned by `TCloudAvatarClient.joinInfo`. See the Integration Guide for the flow and caveats.
+With `videoContainer` set the built-in room layer runs automatically (TRTC is provided by the host). Without it the SDK falls back to self-built link integration; the hand-off point is the join information returned by `TCloudAvatarClient.joinInfo`. See the Integration Guide for the flow and caveats.
 
 ## 2. API summary
 
@@ -33,7 +33,7 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 |---|---|---|
 | `TCloudAvatar` | class | Entry point |
 | `TCloudAvatarOptions` | class | Creation parameters |
-| `TCloudAvatarRtcInfo` | class | Control-plane authentication |
+| `TCloudAvatarRtcInfo` | class | Task-management authentication |
 | `TCloudAvatarClient` | class | Client |
 | `TCloudAvatarJoinInfo` | class | Join information issued by the server |
 | `TCloudAvatarTaskState` | enum | Task state |
@@ -66,10 +66,10 @@ Invalid parameters return `nil` (synchronous validation; no listener fires).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Control-plane authentication |
+| `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Task-management authentication |
 | `persona` | NSString | Yes | Persona description, up to 5,000 UTF-8 characters |
 | `resourceId` | NSString | One of two | Generated avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | NSString | One of two | Avatar image URL, public `http(s)` |
+| `imageUrl` | NSString | One of two | Real-Time Avatar image URL, public `http(s)` |
 | `welcomeMessage` | NSString | No | Opening-line instruction, up to 200 UTF-8 characters |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | Speech model: `TCloudAvatarTtsModelQwenOmni` (`0`) / `TCloudAvatarTtsModelDoubao` (`1`); cannot change after creation |
 | `voiceId` | NSString | No | Preset voice name (from the platform voice library); one of voiceId / cloned voice is required at creation (the demo fills a recommended voice when empty) |
@@ -100,8 +100,8 @@ Overseas services **must explicitly set** `TCloudAvatarRegionGlobal`; otherwise 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `appId` | NSString | Yes | SDKAppID of the audio/video application |
-| `userId` | NSString | Yes | Control-plane identity, 1–32 chars, letters / digits / `_` / `-` |
-| `userSig` | NSString | Conditional | Control-plane signature; required unless `userSigProvider` is set |
+| `userId` | NSString | Yes | Task-management identity, 1–32 chars, letters / digits / `_` / `-` |
+| `userSig` | NSString | Conditional | Task-management signature; required unless `userSigProvider` is set |
 | `userSigProvider` | block | Conditional | Signature provider, called before every request |
 
 #### 3.2.3 Return value
@@ -256,7 +256,7 @@ The camera is off by default. When enabled it is published to the room for video
 
 ## 6. Join information
 
-`TCloudAvatarJoinInfo` is issued by the server once the task is live and is a different credential from the control-plane one:
+`TCloudAvatarJoinInfo` is issued by the server once the task is live and is a different credential from the task-management one:
 
 | Field | Description |
 |---|---|

@@ -7,7 +7,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         /*
-         * ⚠️ TRTC SDK 不在 Maven Central 上，需要腾讯的仓库。
+         * TRTC 发布在 Maven Central 上；这里加腾讯镜像只是为了国内拉取更快（该镜像代理 Maven Central）。
          *    注意是 **nexus/repository/maven-public**，不是 repository/maven/thirdparty。
          */
         maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }

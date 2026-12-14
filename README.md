@@ -1,6 +1,6 @@
 简体中文 | [English](./README.en.md)
 
-# 数字人 Avatar SDK
+# 实时虚拟人 SDK
 
 多端 SDK 交付包的总入口。各端 SDK 独立成目录 —— **进你需要的那个目录，读它的 `README.md`**。
 
