@@ -19,7 +19,7 @@ AvatarKit is a Real-Time Avatar SDK for **backend developers**, wrapping the "Re
 | Language | Package | Runtime | Download | API Reference and Integration Guide |
 | --- | --- | --- | --- | --- |
 | Go | `github.com/Tencent-RTC/tcloud-avatarkit-lite-go` | Go 1.23+ | [tcloud-avatarkit-lite-go-latest.zip](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-go-latest.zip) | [avatarkit_api_reference_go.en.md](./reference/avatarkit_api_reference_go.en.md) |
-| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-lastest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-lastest.tgz) | [avatarkit_api_reference_nodejs.en.md](./reference/avatarkit_api_reference_nodejs.en.md) |
+| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz) | [avatarkit_api_reference_nodejs.en.md](./reference/avatarkit_api_reference_nodejs.en.md) |
 
 > Currently only local installation from a downloaded package is supported; installing from a remote repository with `go get` / `npm install` is not supported yet. For detailed steps, see the "Importing the Package" / "Installation and Import" section in each language's API reference.
 

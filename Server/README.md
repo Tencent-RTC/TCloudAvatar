@@ -19,7 +19,7 @@ AvatarKit 是面向**后端开发者**的实时虚拟人 SDK，封装「实时�
 | 语言 | 包名 | 运行环境 | 下载 | API 参考与集成指引 |
 | --- | --- | --- | --- | --- |
 | Go | `github.com/Tencent-RTC/tcloud-avatarkit-lite-go` | Go 1.21+ | [tcloud-avatarkit-lite-go-latest.zip](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-go-latest.zip) | [avatarkit_api_reference_go.md](./reference/avatarkit_api_reference_go.md) |
-| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-lastest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-lastest.tgz) | [avatarkit_api_reference_nodejs.md](./reference/avatarkit_api_reference_nodejs.md) |
+| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz) | [avatarkit_api_reference_nodejs.md](./reference/avatarkit_api_reference_nodejs.md) |
 
 > 目前仅支持通过下载安装包的方式本地引入，暂不支持 `go get` / `npm install` 远程仓库安装。详细步骤见各语言的 API 参考文档中「包导入 / 安装与导入」一节。
 
