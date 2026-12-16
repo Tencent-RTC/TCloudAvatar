@@ -1,0 +1,19 @@
+{
+  "description": "协议 §1.4 ③ / §5.2：控制指令 ResetPose 与 TextControl",
+  "reset_pose_request": {
+    "ConnId": 222, "SeqId": 3, "Type": 21, "Name": "Modify", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-modify-001", "ResetPose": {} }
+  },
+  "reset_pose_ack": {
+    "ConnId": 222, "SeqId": 3, "Type": 22, "Name": "ModifyAck", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-modify-001", "Status": "on_live" }
+  },
+  "text_control_request": {
+    "ConnId": 222, "SeqId": 5, "Type": 21, "Name": "Modify", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-modify-002", "TextControl": { "Text": "欢迎来到直播间", "Outputs": ["voice"] } }
+  },
+  "operation_timeout_ack": {
+    "ConnId": 222, "SeqId": 3, "Type": 22, "Name": "ModifyAck", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-modify-001", "Error": { "Code": "OperationTimeout", "Message": "command timeout" } }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "协议 §5.3 / §5.4 / §5.5：删除、任务结束、连接挂断",
+  "delete_request": {
+    "ConnId": 222, "SeqId": 7, "Type": 31, "Name": "Delete", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-delete-001" }
+  },
+  "delete_ack": {
+    "ConnId": 222, "SeqId": 7, "Type": 32, "Name": "DeleteAck", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-delete-001", "Status": "ending" }
+  },
+  "svr_hangup": {
+    "ConnId": 222, "SeqId": 0, "Type": 42, "Name": "SvrHangupTask", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "svr-hangup-1793000000000", "Status": "ended", "Detail": "reach duration limit" }
+  },
+  "svr_close_ws": {
+    "ConnId": 222, "SeqId": 0, "Type": 44, "Name": "SvrCloseWs", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "<server-generated>", "Status": "on_live", "Detail": "stale_connid" }
+  }
+}

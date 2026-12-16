@@ -1,0 +1,55 @@
+{
+  "name": "@tencent-rtc/avatarkit",
+  "version": "1.0.0",
+  "description": "AvatarKit Node.js/TypeScript SDK for the TRTC Avatar Component protocol.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:min": "npm run build && node scripts/build-dist.mjs --mode=min",
+    "clean": "rm -rf dist dist-min",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node -r ts-node/register --test tests/unit.test.ts tests/session.test.ts",
+    "smoke": "node -r ts-node/register tests/unit.test.ts && node -r ts-node/register scripts/smoke.ts && node -r ts-node/register scripts/smoke_reconnect.ts && node -r ts-node/register scripts/smoke_fresh_conn.ts",
+    "verify:pack": "node scripts/verify-pack.mjs",
+    "prepublishOnly": "npm run clean && npm run typecheck && npm test && npm run build && npm run verify:pack",
+    "prepack": "npm run verify:pack",
+    "example:basic": "node -r ts-node/register examples/basic.ts"
+  },
+  "dependencies": {
+    "tls-sig-api-v2": "^1.0.2",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/ws": "^8.5.12",
+    "esbuild": "^0.28.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.4"
+  },
+  "keywords": [
+    "trtc",
+    "avatar",
+    "avatarkit",
+    "digital-human",
+    "websocket"
+  ]
+}
