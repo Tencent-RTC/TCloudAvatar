@@ -1,0 +1,7 @@
+{
+  "description": "协议 §1.4 ① 托管 RTC：去掉 RtcInfo 即可，MediaConfig 省略 Resolution 时按 720p 处理",
+  "request": {
+    "Avatar": { "Persona": "你是数字人助手" },
+    "MediaConfig": { "CallMode": "video" }
+  }
+}

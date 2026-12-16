@@ -1,0 +1,22 @@
+{
+  "description": "协议 §2.5 示例（自有 RTC）：CreateAvatarComponent 请求体",
+  "request": {
+    "RequestId": "req-create-001",
+    "Action": "CreateAvatarComponent",
+    "SdkAppId": 1400000000,
+    "UserId": "user_001",
+    "UserSig": "<user-signature>",
+    "Timestamp": 1793000000,
+    "Request": {
+      "Avatar": { "Persona": "你是数字人助手", "ResourceId": "<avatar-resource-id>" },
+      "MediaConfig": { "Resolution": "1080p", "CallMode": "video" },
+      "Moderation": "strict",
+      "RtcInfo": {
+        "AppId": "1400000000",
+        "ChannelId": "room_123",
+        "UserId": "effect_user_001",
+        "Token": "<trtc-token-for-effect-user>"
+      }
+    }
+  }
+}

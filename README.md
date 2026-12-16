@@ -12,8 +12,9 @@
 | [**Android**](Android/) | Android | aar |
 | [**iOS**](iOS/) | iOS | xcframework |
 | [**Flutter**](Flutter/tcloud-avatar-flutter/) | Flutter（Android / iOS） | Flutter Plugin |
+| [**Server**](Server/) | 服务端（Go / Node.js） | Go / Node.js 源码包 |
 
-每个 SDK 目录自带 `README.md`、`README.en.md`、`docs/`（集成文档、接口说明、音色列表）与 `sdk/`；Web / Android / iOS 还各带一个 `demo/`。
+客户端每个 SDK 目录自带 `README.md`、`README.en.md`、`docs/`（集成文档、接口说明、音色列表）与 `sdk/`；Web / Android / iOS 还各带一个 `demo/`。`Server/` 是服务端 SDK（AvatarKit），面向后端开发者，用于在服务端创建实时虚拟人会话、上行音频、下发指令并接收进房信息；提供 Go 与 Node.js（TypeScript）两个版本，源码分别在 `tcloud-avatarkit-lite-go/` 与 `tcloud-avatarkit-lite-js/`，API 参考在 `reference/`。
 
 ## 快速导航
 
@@ -24,6 +25,7 @@ TCloudAvatar/
 ├── iOS/             iOS SDK：xcframework
 ├── Flutter/
 │   └── tcloud-avatar-flutter/   Flutter Plugin + example
+├── Server/          Server SDK：Go / Node.js（源码 + API 参考）
 ├── README.md        本页（中文）
 ├── README.en.md     本页（English）
 └── LICENSE.txt
@@ -37,9 +39,10 @@ TCloudAvatar/
 | Android | 见 [`Android/README.md`](Android/README.md)：把 `Android/sdk/tcloud-avatar-android-release.aar` 放入 `libs/` |
 | iOS | 见 [`iOS/README.md`](iOS/README.md)：把 `iOS/sdk/TCloudAvatar.xcframework` 拖入工程 |
 | Flutter | 见 [`Flutter SDK README`](Flutter/tcloud-avatar-flutter/README.md)：以 Plugin 方式依赖 |
+| Server | 见 [`Server/README.md`](Server/README.md)：下载 Go / Node.js SDK 包本地引入，详见对应语言的 API 参考 |
 
-详细的接入步骤、接口参数、状态与错误码，在各端 `docs/` 下的**集成文档**与**接口说明**里。
-`voiceId` 的取值见各端 `docs/zh/音色列表.md`，三端通用。
+客户端详细的接入步骤、接口参数、状态与错误码，在各端 `docs/` 下的**集成文档**与**接口说明**里。
+`voiceId` 的取值见各端 `docs/zh/音色列表.md`，三端通用；服务端见 `Server/reference/` 下的 API 参考。
 
 ## 实时音视频 SDK 由宿主提供
 

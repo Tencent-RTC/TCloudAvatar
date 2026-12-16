@@ -1,0 +1,17 @@
+{
+  "description": "协议 §1.4 ②：WS 建连后的初始化与成功回执（托管 RTC）",
+  "request": {
+    "ConnId": 222, "SeqId": 1, "Type": 5, "Name": "ConnInit", "TaskId": "<opaque-task-id>",
+    "Payload": { "RequestId": "req-init-001" }
+  },
+  "ack": {
+    "ConnId": 222, "SeqId": 1, "Type": 6, "Name": "ConnInitAck", "TaskId": "<opaque-task-id>",
+    "Payload": {
+      "RequestId": "req-init-001", "Status": "on_live", "ExpireTime": 1793010800,
+      "RTCInfo": {
+        "AppId": "1400000000", "ChannelId": "room-001", "UserId": "rtc-user-001",
+        "Token": "<rtc-token>", "TokenExpireAt": "1793010800"
+      }
+    }
+  }
+}

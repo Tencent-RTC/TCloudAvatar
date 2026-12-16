@@ -12,8 +12,9 @@ Umbrella entry point for the multi-platform SDK packages. Each platform lives in
 | [**Android**](Android/) | Android | aar |
 | [**iOS**](iOS/) | iOS | xcframework |
 | [**Flutter**](Flutter/tcloud-avatar-flutter/) | Flutter (Android / iOS) | Flutter Plugin |
+| [**Server**](Server/) | Server (Go / Node.js) | Go / Node.js source packages |
 
-Each SDK directory ships its own `README.md`, `README.en.md`, `docs/` (integration guide, API reference, voice list) and `sdk/`; Web / Android / iOS also include a `demo/`.
+Each client SDK directory ships its own `README.md`, `README.en.md`, `docs/` (integration guide, API reference, voice list) and `sdk/`; Web / Android / iOS also include a `demo/`. `Server/` is the server SDK (AvatarKit), aimed at backend developers: it creates Real-Time Avatar sessions on the server, sends upstream audio, issues commands, and receives join credentials and other events. It is available in Go and Node.js (TypeScript): sources live in `tcloud-avatarkit-lite-go/` and `tcloud-avatarkit-lite-js/`, with API references under `reference/`.
 
 ## Quick navigation
 
@@ -24,6 +25,7 @@ TCloudAvatar/
 ├── iOS/             iOS SDK: xcframework
 ├── Flutter/
 │   └── tcloud-avatar-flutter/   Flutter Plugin + example
+├── Server/          Server SDK: Go / Node.js (sources + API reference)
 ├── README.md        This page (中文)
 ├── README.en.md     This page (English)
 └── LICENSE.txt
@@ -37,8 +39,9 @@ TCloudAvatar/
 | Android | See [`Android/README.md`](Android/README.md): put `Android/sdk/tcloud-avatar-android-release.aar` into `libs/` |
 | iOS | See [`iOS/README.md`](iOS/README.md): drag `iOS/sdk/TCloudAvatar.xcframework` into your project |
 | Flutter | See [`Flutter SDK README`](Flutter/tcloud-avatar-flutter/README.md): add the plugin to your project |
+| Server | See [`Server/README.md`](Server/README.md): download and install the Go / Node.js SDK package locally; see the language's API reference for details |
 
-For detailed steps, parameters, states, and error codes, see the integration guide and API reference under each platform's `docs/`. Valid `voiceId` values are listed in each SDK's `docs/en/VoiceList.md` and are the same across platforms.
+For client SDKs, detailed steps, parameters, states, and error codes are in the integration guide and API reference under each platform's `docs/`. Valid `voiceId` values are listed in each SDK's `docs/en/VoiceList.md` and are the same across platforms. For the server SDK, see the API references under `Server/reference/`.
 
 ## The real-time audio/video SDK is provided by the host
 
