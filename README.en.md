@@ -56,7 +56,7 @@ Web SDK:
 
 ## Before you start
 
-1. Create a real-time audio/video application and get its **SDKAppID** and secret key
+1. Obtain your application's `SDKAppID` and SDK secret key from the TRTC console ("Application Management → Application Info → Application Overview → SDK Secret Key").
 2. Prepare a **persona** and an **avatar** (an asset-library avatar ID, or a publicly
    reachable `http(s)` image)
 3. The host application already includes the real-time audio/video SDK (see above)
