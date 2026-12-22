@@ -1,6 +1,6 @@
 # Verification Demo
 
-　Version: **1.4.1**
+　Version: **1.5.0**
 
 ## Run
 
@@ -21,6 +21,7 @@ AVATAR_ENDPOINT=https://your-endpoint.example.com node serve.mjs
 |---|---|
 | AppId / UserId | Task-management identity |
 | Secret | TRTC SDK SecretKey, used only in this page to compute the userSig; never uploaded |
+| Model | Backend model: `avatar_vu_v2` (default) or `avatar_vu_v1` |
 | Persona | Required |
 | ImageUri / Real-Time Avatar Id | Pick one |
 | TTS Provider | `doubao` (explicit speech) or `qwen_omni` (dialogue) |

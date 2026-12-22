@@ -1,8 +1,8 @@
 # Real-Time Avatar Web SDK API Reference
 
 
-> Last updated: 2026-11-26
-> SDK version: 1.4.1
+> Last updated: 2026-12-16
+> SDK version: 1.5.0
 > Platform: Web (browser)
 
 ## 1. Overview
@@ -36,6 +36,7 @@ This document describes the public interfaces, parameters, return values, states
 | `TCloudAvatar` | class | Entry class (`TCloudAvatar.createAvatarClient(options)`); see section 3 |
 | `TCloudAvatarOptions` | class | Creation options; see 3.2.1 |
 | `TCloudAvatarRtcInfo` | class | Authentication and identity information; see 3.2.2 |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | Idle motion configuration; see 3.2.3 |
 | `TCloudAvatarClient` | class | Client; see section 4 |
 | `TCloudAvatarTaskState` | object | Task state enum; see 5.1 |
 | `TCloudAvatarUpdateResult` | object | Command acceptance result enum; see 5.2 |
@@ -44,9 +45,9 @@ This document describes the public interfaces, parameters, return values, states
 | `TCloudAvatarModerationLevel` | object | Content moderation enum; see 5.7 |
 | `TCloudAvatarRegion` | object | Service region enum; see 3.2.1 |
 | `TCloudAvatarError` | class | Error object; see 5.8 |
-| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | collection | Supported values; see 5.5 |
+| `TTS_MODELS` / `MODELS` / `RESOLUTIONS` / `END_REASONS` | collection | Supported values; see 5.5 |
 | `TCloudAvatarTaskStateName` / `TCloudAvatarUpdateResultName` / `TCloudAvatarErrorCodeName` / `TCloudAvatarModerationLevelName` / `TCloudAvatarRegionName` | function | Numeric enum → name; see 5.5 / 5.7 |
-| `TCloudAvatarTtsModel` / `TCloudAvatarResolution` / `TCloudAvatarEndReason` | object | Enums whose member values are the API values; see 5.5 |
+| `TCloudAvatarTtsModel` / `TCloudAvatarModel` / `TCloudAvatarResolution` / `TCloudAvatarEndReason` | object | Enums whose member values are the API values; see 5.5 |
 
 ## 3. Initialization
 
@@ -81,11 +82,13 @@ The interface returns a `TCloudAvatarClient` instance synchronously. At this poi
 | `resourceId` | string | One of two | Generated real-time avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
 | `imageUrl` | string | One of two | Real-Time Avatar image URL; must be a publicly reachable `http(s)` URL |
 | `welcomeMessage` | string | No | Opening-line instruction, up to 200 UTF-8 characters |
+| `idleMotion` | `TCloudAvatarIdleMotion` | No | Idle motion configuration; see 3.2.3. If omitted, no idle motion is configured; cannot be hot-updated after creation |
 | `ttsModel` | number | Yes | Speech model: `TCloudAvatarTtsModel.QWEN_OMNI` (`0`) / `TCloudAvatarTtsModel.DOUBAO` (`1`); cannot be changed after creation |
 | `voiceId` | string | No | Preset voice name (from the platform voice library); use it together with a cloned voice: provide one of them at creation (the demo fills a recommended voice when empty) |
 | `voiceResourceId` | string | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
 | `llmTemperature` | number | No | Sampling temperature in `[0, 2)` |
 | `llmMaxTokens` | number | No | Maximum tokens per reply in `[1, 65536]` |
+| `model` | string | No | Backend model: `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2` (default); when omitted, the SDK defaults to `AVATAR_VU_V2`; cannot be changed after creation |
 | `resolution` | string | No | Resolution: `TCloudAvatarResolution.P720` (default) / `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
 | `trtcSdk` | object | No | Web only: the real-time audio/video SDK **module** (default export, not an engine instance); required when `videoContainer` is set (or use the global `window.TRTC`) |
 | `videoContainer` | Element / string | No | Web only: container for the real-time avatar video (element or its id). **Setting it enables the built-in room layer** (join, subscription, rendering, audio playback, automatic microphone uplink); when omitted, the SDK only handles task management and does not touch the audio/video link |
@@ -116,13 +119,64 @@ Overseas services **must explicitly set** `TCloudAvatarRegion.GLOBAL`; otherwise
 
 Every field can be passed in the constructor or set with the matching setter.
 
-#### 3.2.3 Return value
+#### 3.2.3 TCloudAvatarIdleMotion
+
+Idle motion configuration. **Only takes effect at creation; cannot be hot-updated while the task is running**; if `options.idleMotion` is not set, idle motions are not enabled.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | boolean | No | Whether to enable idle motions, default `true`; when `false`, the other fields are ignored |
+| `recommend` | string | No | Recommendation mode: `random` (weighted random, default) / `intelligent` (recommended based on persona and conversation) |
+| `motions` | `TCloudAvatarMotion[]` | No | Custom motion list, up to 50 entries |
+| `motions[].name` | string | Yes | Motion display name, up to 200 characters |
+| `motions[].content` | string | Yes | Motion execution text, 1–200 characters |
+| `motions[].weight` | number | No | Selection weight in `[0.1, 10]`, default `1` |
+| `motions[].motionDescription` | string | No | Description of the scenarios in which this idle motion is appropriate, used to select a motion when `recommend` is `intelligent`; up to 100 characters |
+| `scheduling` | `TCloudAvatarMotionScheduling` | No | Motion pacing configuration |
+| `scheduling.motionInterval` | number | No | Interval between two motions, in `[5, 60]` seconds, default `10` |
+| `scheduling.restAfterMotion` | number | No | Idle duration after a motion, in `[1, 60]` seconds, default `5` |
+
+`motionDescription` describes **"when this motion is appropriate"**, for example "suitable for a friendly, relaxed conversation"; when `recommend` is `intelligent`, the server uses it to select a motion. What the motion actually does is described by `content`.
+
+When idle motions are enabled, the SDK automatically uses the custom motion source; no extra configuration is needed.
+
+```js
+import {
+  TCloudAvatarIdleMotion,
+  TCloudAvatarMotion,
+  TCloudAvatarMotionScheduling,
+} from 'tcloud-avatar-web'
+
+const options = new TCloudAvatarOptions({
+  // ...required fields
+  idleMotion: new TCloudAvatarIdleMotion({
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      new TCloudAvatarMotion({
+        name: 'Nod',
+        content: 'Nod gently',
+        weight: 2,
+        motionDescription: 'When agreeing or confirming',
+      }),
+    ],
+    scheduling: new TCloudAvatarMotionScheduling({
+      motionInterval: 12,
+      restAfterMotion: 4,
+    }),
+  }),
+})
+```
+
+Idle motions take effect only when the task is created and cannot be modified while the task is running; if `idleMotion` is not set, the real-time avatar behaves by default. Fill in the configuration as in the table above, and keep a single configuration within 8 KB; exceeding it returns a parameter error. The values and combinations in the configuration are validated by the server when the task starts; if the configuration is not accepted, the task fails to start (`Status=failed`), so ask the user to check the idle motion settings. Before use, make sure the corresponding server environment has enabled the idle motion capability.
+
+#### 3.2.4 Return value
 
 | Type | Description |
 |---|---|
 | `TCloudAvatarClient` | Real-time avatar client; see section 4 |
 
-#### 3.2.4 Example
+#### 3.2.5 Example
 
 ```js
 import {
@@ -451,9 +505,10 @@ How the video is fitted inside the container. Rendering only; it does not change
 | Export | Type | Description |
 |---|---|---|
 | `TCloudAvatarTtsModel` | object | Speech models: `QWEN_OMNI` (`0`) / `DOUBAO` (`1`) |
+| `TCloudAvatarModel` | object | Backend models: `AVATAR_VU_V1` (`avatar_vu_v1`) / `AVATAR_VU_V2` (`avatar_vu_v2`) |
 | `TCloudAvatarResolution` | object | Resolutions: `P720` / `P1080` / `P2K` |
 | `TCloudAvatarEndReason` | object | End reasons; see 5.6 |
-| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | collection | Supported values (for iteration/validation) |
+| `TTS_MODELS` / `MODELS` / `RESOLUTIONS` / `END_REASONS` | collection | Supported values (for iteration/validation) |
 | `TCloudAvatarTaskStateName(state)` | function | State value → state name |
 | `TCloudAvatarUpdateResultName(result)` | function | Update result value → name |
 | `TCloudAvatarErrorCodeName(code)` | function | Error code value → name |
