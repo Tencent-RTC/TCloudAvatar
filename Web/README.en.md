@@ -10,7 +10,7 @@ text, and stop.
 
 | Path | What |
 |---|---|
-| `sdk/` | `tcloud-avatar-web-1.4.1.tgz` (npm package) and a single-file ES module |
+| `sdk/` | `tcloud-avatar-web-1.5.0.tgz` (npm package) and a single-file ES module |
 | `docs/en/`, `docs/zh/` | Integration guide, API reference, and voice list |
 | `demo/` | A runnable verification page |
 
