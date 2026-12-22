@@ -1,6 +1,6 @@
 # Real-Time Avatar Flutter SDK · API Reference
 
-> SDK version: 1.4.1
+> SDK version: 1.5.0
 > Platforms: Flutter (Android / iOS)
 
 ## 1. Overview
@@ -16,6 +16,7 @@ The SDK exposes two layers:
 |---|---|
 | `TCloudAvatarOptions` | Task creation options |
 | `TCloudAvatarRtcInfo` | Authentication information |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | Idle-motion configuration |
 | `TCloudAvatarClient` | Task management client |
 | `TCloudAvatarJoinInfo` | Room join information |
 | `TCloudAvatarRealtime` | Realtime call entry point |
@@ -49,11 +50,13 @@ TCloudAvatarOptions(
 | `resourceId` | `String?` | One of | Asset-library avatar ID |
 | `imageUrl` | `String?` | One of | Public image URL |
 | `welcomeMessage` | `String?` | No | Opening instruction, up to 200 characters |
+| `idleMotion` | `TCloudAvatarIdleMotion?` | No | Idle-motion configuration; see 3.3. Omit to leave unconfigured; cannot be changed after creation |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | `qwenOmni` (`0`) / `doubao` (`1`) |
 | `voiceId` | `String?` | One of | Built-in voice |
 | `voiceResourceId` | `String?` | One of | Cloned voice |
 | `llmTemperature` | `double?` | No | `[0, 2)` |
 | `llmMaxTokens` | `int?` | No | `[1, 65536]` |
+| `model` | `TCloudAvatarModel?` | No | Backend model: `avatarVuV1` (default) / `avatarVuV2`; omit to use server default, cannot be changed after creation |
 | `resolution` | `TCloudAvatarResolution?` | No | `p720` / `p1080` / `p2k` |
 | `moderationLevel` | `TCloudAvatarModerationLevel?` | No | `strict` / `off` |
 | `region` | `TCloudAvatarRegion` | No | Defaults to `cn` |
@@ -73,7 +76,63 @@ Constraints:
 | `userId` | `String` | Auth identity, 1–32 letters, digits, `_`, `-` |
 | `userSig` | `String` | Signature issued by your server |
 
-### 3.3 Create a task client
+### 3.3 TCloudAvatarIdleMotion
+
+Idle-motion configuration. **It takes effect only at creation time and cannot be hot-updated while the task is running.** Omit `options.idleMotion` to leave idle motions unconfigured.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | `bool?` | No | Whether to enable idle motions; defaults to `true`. Set to `false` to explicitly disable idle motions |
+| `recommend` | `String?` | No | Recommendation mode: `random` (weighted random, default) / `intelligent` (based on persona and dialogue) |
+| `motions` | `List<TCloudAvatarMotion>?` | No | Custom motions, up to 50 entries |
+| `motions[].name` | `String?` | Yes | Display name, up to 200 characters |
+| `motions[].content` | `String?` | Yes | Motion text, 1–200 characters |
+| `motions[].weight` | `double?` | No | Selection weight in `[0.1, 10]`, default `1`; must be a finite number |
+| `motions[].motionDescription` | `String?` | No | Scenario description for this idle motion, used when `recommend` is `intelligent`; up to 100 characters |
+| `scheduling` | `TCloudAvatarMotionScheduling?` | No | Motion pacing configuration |
+| `scheduling.motionInterval` | `int?` | No | Interval between motions in `[5, 60]` seconds, default `10` |
+| `scheduling.restAfterMotion` | `int?` | No | Rest duration after a motion in `[1, 60]` seconds, default `5` |
+
+Constraints and notes:
+
+- `motionDescription` describes when a motion is appropriate, while `content` describes what the motion performs;
+- When idle motions are enabled, the SDK automatically uses the custom motion source; no extra configuration is needed;
+- **Validation split**: count limits (`motions` ≤ 50), value ranges (`weight` `[0.1, 10]`, `motionInterval` `[5, 60]`, `restAfterMotion` `[1, 60]`), and required combinations are **not validated locally by the SDK — out-of-range values are rejected by the server**;
+- **Flutter-side failure modes**:
+  - Non-finite `weight` values (`NaN` / `Infinity`) throw `ArgumentError` synchronously in the `TCloudAvatarOptions` constructor;
+  - If the serialized idle-motion configuration exceeds 8,192 UTF-8 bytes (or the native payload is structurally invalid), `client.start()` rejects with a `PlatformException` (`INVALID_OPTIONS`) and emits a `TCloudAvatarError` (`TCloudAvatarErrorCode.invalidRequest`) on `errors` and `joinInfo`.
+
+```dart
+final options = TCloudAvatarOptions(
+  rtcInfo: TCloudAvatarRtcInfo(
+    appId: '1400xxxxxx',
+    userId: 'user_001',
+    userSig: '<signed by your server>',
+  ),
+  persona: 'You are Tina…',
+  imageUrl: 'https://example.com/avatar.png',
+  ttsModel: TCloudAvatarTtsModel.qwenOmni,
+  voiceId: 'Tina',
+  idleMotion: const TCloudAvatarIdleMotion(
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      TCloudAvatarMotion(
+        name: 'Nod',
+        content: 'nod gently',
+        weight: 2,
+        motionDescription: 'when agreeing or confirming',
+      ),
+    ],
+    scheduling: TCloudAvatarMotionScheduling(
+      motionInterval: 10,
+      restAfterMotion: 5,
+    ),
+  ),
+);
+```
+
+### 3.4 Create a task client
 
 ```dart
 final client = TCloudAvatarClient.createAvatarClient(options);
@@ -241,6 +300,7 @@ Automatically discovers and renders the avatar's remote video. Shows `placeholde
 | Enum | Values |
 |---|---|
 | `TCloudAvatarTtsModel` | `qwenOmni` (`0`), `doubao` (`1`) |
+| `TCloudAvatarModel` | `avatarVuV1`, `avatarVuV2` |
 | `TCloudAvatarRegion` | `cn`, `global` |
 | `TCloudAvatarResolution` | `p720`, `p1080`, `p2k` |
 | `TCloudAvatarModerationLevel` | `strict`, `off` |

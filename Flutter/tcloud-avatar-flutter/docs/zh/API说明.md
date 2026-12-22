@@ -1,6 +1,6 @@
 # 实时虚拟人 Flutter SDK 接口文档
 
-> SDK 版本：1.4.1
+> SDK 版本：1.5.0
 > 适用平台：Flutter（Android / iOS）
 
 ## 1. 概述
@@ -16,6 +16,7 @@ SDK 提供两层能力：
 |---|---|
 | `TCloudAvatarOptions` | 创建任务参数 |
 | `TCloudAvatarRtcInfo` | 鉴权信息 |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | 待机动作配置 |
 | `TCloudAvatarClient` | 任务管理客户端 |
 | `TCloudAvatarJoinInfo` | 进房信息 |
 | `TCloudAvatarRealtime` | 实时通话入口 |
@@ -49,11 +50,13 @@ TCloudAvatarOptions(
 | `resourceId` | `String?` | 二选一 | 资产库形象 ID |
 | `imageUrl` | `String?` | 二选一 | 公网图片地址 |
 | `welcomeMessage` | `String?` | 否 | 开场白，最长 200 字符 |
+| `idleMotion` | `TCloudAvatarIdleMotion?` | 否 | 待机动作配置，见 3.3；不传则不配置，创建后不可修改 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | `qwenOmni`（`0`）/ `doubao`（`1`） |
 | `voiceId` | `String?` | 二选一 | 内置音色 |
 | `voiceResourceId` | `String?` | 二选一 | 克隆音色 |
 | `llmTemperature` | `double?` | 否 | `[0, 2)` |
 | `llmMaxTokens` | `int?` | 否 | `[1, 65536]` |
+| `model` | `TCloudAvatarModel?` | 否 | 后端模型：`avatarVuV1`（默认）/ `avatarVuV2`；不传由服务端默认，创建后不可修改 |
 | `resolution` | `TCloudAvatarResolution?` | 否 | `p720` / `p1080` / `p2k` |
 | `moderationLevel` | `TCloudAvatarModerationLevel?` | 否 | `strict` / `off` |
 | `region` | `TCloudAvatarRegion` | 否 | 默认 `cn` |
@@ -73,7 +76,63 @@ TCloudAvatarOptions(
 | `userId` | `String` | 鉴权身份，1~32 位字母、数字、`_`、`-` |
 | `userSig` | `String` | 服务端签发的签名 |
 
-### 3.3 创建任务管理客户端
+### 3.3 TCloudAvatarIdleMotion
+
+待机动作配置。**仅在创建时生效，任务运行中不可热更新**；不设置 `options.idleMotion` 时不配置待机动作。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `enabled` | `bool?` | 否 | 是否启用待机动作，默认 `true`；显式设为 `false` 时关闭待机动作 |
+| `recommend` | `String?` | 否 | 推荐方式：`random`（加权随机，默认）/ `intelligent`（按人设与对话推荐） |
+| `motions` | `List<TCloudAvatarMotion>?` | 否 | 自定义动作列表，最多 50 条 |
+| `motions[].name` | `String?` | 是 | 动作展示名，最长 200 字符 |
+| `motions[].content` | `String?` | 是 | 动作执行文本，1~200 字符 |
+| `motions[].weight` | `double?` | 否 | 抽取权重，取值范围 `[0.1, 10]`，默认 `1`；需为有限数值 |
+| `motions[].motionDescription` | `String?` | 否 | 该待机动作的适用场景说明，用于 `intelligent` 推荐时选择动作；最长 100 字符 |
+| `scheduling` | `TCloudAvatarMotionScheduling?` | 否 | 动作节奏配置 |
+| `scheduling.motionInterval` | `int?` | 否 | 两次动作间隔，取值范围 `[5, 60]` 秒，默认 `10` |
+| `scheduling.restAfterMotion` | `int?` | 否 | 动作后静止时长，取值范围 `[1, 60]` 秒，默认 `5` |
+
+约束与说明：
+
+- `motionDescription` 用于说明该动作「何时适合使用」，动作具体做什么由 `content` 描述；
+- 启用待机动作时，SDK 会自动使用自定义动作来源，无需额外配置；
+- **校验分工**：上述数量上限（`motions` ≤ 50）、取值范围（`weight` `[0.1, 10]`、`motionInterval` `[5, 60]`、`restAfterMotion` `[1, 60]`）及必填组合**不由 SDK 本地拦截，超范围由服务端拒绝**；
+- **Flutter 侧失败形态**：
+  - `weight` 为非有限数值（`NaN` / `Infinity`）时，构造 `TCloudAvatarOptions` 会同步抛出 `ArgumentError`；
+  - 序列化后的待机动作配置超过 8192 UTF-8 字节（或原生参数结构非法）时，会在调用 `client.start()` 时被原生层拒绝，抛出 `PlatformException`（错误码 `INVALID_OPTIONS`），并同时在 `errors` 流与 `joinInfo` 中上报 `TCloudAvatarError`（`TCloudAvatarErrorCode.invalidRequest`）。
+
+```dart
+final options = TCloudAvatarOptions(
+  rtcInfo: TCloudAvatarRtcInfo(
+    appId: '1400xxxxxx',
+    userId: 'user_001',
+    userSig: '<服务端签发>',
+  ),
+  persona: '你是甜甜 Tina…',
+  imageUrl: 'https://example.com/avatar.png',
+  ttsModel: TCloudAvatarTtsModel.qwenOmni,
+  voiceId: 'Tina',
+  idleMotion: const TCloudAvatarIdleMotion(
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      TCloudAvatarMotion(
+        name: '点头',
+        content: '轻轻点头',
+        weight: 2,
+        motionDescription: '赞同或确认时',
+      ),
+    ],
+    scheduling: TCloudAvatarMotionScheduling(
+      motionInterval: 10,
+      restAfterMotion: 5,
+    ),
+  ),
+);
+```
+
+### 3.4 创建任务管理客户端
 
 ```dart
 final client = TCloudAvatarClient.createAvatarClient(options);
@@ -243,6 +302,7 @@ TCloudAvatarRealtimeView(
 | 枚举 | 值 |
 |---|---|
 | `TCloudAvatarTtsModel` | `qwenOmni`（`0`）、`doubao`（`1`） |
+| `TCloudAvatarModel` | `avatarVuV1`、`avatarVuV2` |
 | `TCloudAvatarRegion` | `cn`、`global` |
 | `TCloudAvatarResolution` | `p720`、`p1080`、`p2k` |
 | `TCloudAvatarModerationLevel` | `strict`、`off` |

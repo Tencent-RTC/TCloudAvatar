@@ -1,6 +1,6 @@
 # Real-Time Avatar Flutter SDK · Integration Guide
 
-> SDK version: 1.4.1
+> SDK version: 1.5.0
 > Platforms: Flutter (Android / iOS)
 
 ## 1. Overview
@@ -168,7 +168,7 @@ Add `NSCameraUsageDescription` only if local camera video is used.
 
 ```yaml
 dependencies:
-  tcloud_avatar: ^1.4.1
+  tcloud_avatar: ^1.5.0
 ```
 
 For private repositories or delivered packages, follow the delivery instructions for the dependency source.
@@ -257,8 +257,10 @@ final options = TCloudAvatarOptions(
 | `ttsModel` | Yes | `qwenOmni` (chat) or `doubao` (speak) |
 | `voiceId` / `voiceResourceId` | One of them | Voice; must match `ttsModel` |
 | `welcomeMessage` | No | Opening instruction, up to 200 characters |
+| `idleMotion` | No | Idle-motion configuration (`TCloudAvatarIdleMotion`); creation time only |
 | `llmTemperature` | No | `[0, 2)` |
 | `llmMaxTokens` | No | `[1, 65536]` |
+| `model` | No | Backend model: `avatarVuV1` (default) / `avatarVuV2`; cannot be changed after creation |
 | `resolution` | No | `p720` / `p1080` / `p2k` |
 | `moderationLevel` | No | `strict` (default) or `off` |
 | `region` | No | `cn` (default); use `global` for overseas business |
@@ -269,6 +271,32 @@ Recommended voice IDs:
 - `doubao` → `zh_female_vv_uranus_bigtts`
 
 See the [Voice List](VoiceList.md) for all available voices.
+
+**Idle motions (optional)**
+
+`idleMotion` takes effect only at creation time and cannot be hot-updated while the task is running; omit it to leave idle motions unconfigured:
+
+```dart
+final options = TCloudAvatarOptions(
+  // ...remaining required parameters
+  idleMotion: const TCloudAvatarIdleMotion(
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      TCloudAvatarMotion(
+        name: 'Nod',
+        content: 'nod gently',
+        weight: 2,
+        motionDescription: 'when agreeing or confirming',
+      ),
+    ],
+    scheduling: TCloudAvatarMotionScheduling(
+      motionInterval: 10,
+      restAfterMotion: 5,
+    ),
+  ),
+);
+```
 
 ## 8. Starting the Call
 
@@ -414,6 +442,6 @@ Confirm `platform :ios, '15.0'`, run `pod install`, and configure the real-time 
 
 ## 14. Version and Support
 
-- Current version: 1.4.1
+- Current version: 1.5.0
 - Platforms: Android, iOS
 - Support: Tencent Cloud console ticket
