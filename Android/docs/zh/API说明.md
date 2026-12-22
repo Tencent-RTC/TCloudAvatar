@@ -1,7 +1,7 @@
 # 实时虚拟人 Android SDK 接口文档
 
 
-> SDK 版本：1.4.1
+> SDK 版本：1.5.0
 > 适用平台：Android（Java 8 / minSdk 21）
 
 ## 1. 概述
@@ -45,6 +45,7 @@
 | `TCloudAvatarError` | exception | 错误对象 |
 | `TCloudAvatarModerationLevel` | enum | 内容审核策略 |
 | `TCloudAvatarTtsModel` | enum | 语音模型 |
+| `TCloudAvatarModel` | enum | 后端模型 |
 | `TCloudAvatarResolution` | enum | 分辨率 |
 | `TCloudAvatarVideoFit` | enum | 画面填充方式 |
 | `TCloudAvatarActionResultListener` | interface | 麦克风 / 摄像头操作的异步结果回调 |
@@ -83,6 +84,7 @@ dependencies {
 | `voiceResourceId` | String | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
 | `llmTemperature` | Double | 否 | 采样温度 `[0, 2)` |
 | `llmMaxTokens` | Integer | 否 | 单轮最大 token `[1, 65536]` |
+| `model` | `TCloudAvatarModel` | 否 | 后端模型，`TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2`（默认）；不设置时默认使用 `AVATAR_VU_V2`，创建后不可修改 |
 | `resolution` | `TCloudAvatarResolution` | 否 | 分辨率 |
 | `moderationLevel` | `TCloudAvatarModerationLevel` | 否 | 内容审核策略，默认 `STRICT` |
 | `region` | `TCloudAvatarRegion` | 否 | 服务区域，默认 `CN` |
@@ -257,7 +259,7 @@ client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4
 
 ### 5.5 枚举取值
 
-`TCloudAvatarTtsModel`（`QWEN_OMNI` 为 `0`、`DOUBAO` 为 `1`）与 `TCloudAvatarResolution` 的成员值就是接口取值，可用 `getCode()` / `getValue()` 读取。
+`TCloudAvatarTtsModel`（`QWEN_OMNI` 为 `0`、`DOUBAO` 为 `1`）、`TCloudAvatarModel`（`AVATAR_VU_V1` / `AVATAR_VU_V2`）与 `TCloudAvatarResolution` 的成员值就是接口取值，可用 `getCode()` / `getValue()` 读取。
 
 ## 6. 进房信息
 
