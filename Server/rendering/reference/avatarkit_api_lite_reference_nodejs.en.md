@@ -97,7 +97,7 @@ sequenceDiagram
 
 ### Installation and Import
 
-**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz))**
+**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-nodejs-latest.tgz))**
 
 ```bash
 
@@ -105,7 +105,7 @@ sequenceDiagram
 npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
 
 # Or install using a URL (when the package is hosted on an internal artifact repository / file service)
-npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz
+npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-nodejs-latest.tgz
 ```
 
 - After installation, `package.json`'s `dependencies` records it as a `file:` path or a URL, and the runtime dependencies `ws` and `tls-sig-api-v2` are installed automatically (a working npm registry is required).

@@ -80,24 +80,16 @@ sequenceDiagram
     Note over BE,AV: close resolving means ended or the task no longer exists. Retry close on failure
 ```
 
-#### Hosted RTC
-
-This protocol **does not support bring-your-own RTC**: `CreateAvatarEffect` has no RTC input parameter, and the `RTCInfo` returned by `DescribeAvatarEffect` is always the server-assigned hosted RTC. Therefore:
-
-- `liveInfo.rtc` always has a value;
-- `SessionOptions` does not provide an `rtc` field;
-- `recording` (the recording switch) is always valid in the hosted RTC scenario, with no extra checks needed.
-
 ### Installation and Import
 
-**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz))**
+**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip))**
 
 ```bash
 # Install using a local path
 npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
 
 # Or install using a URL (when the package is hosted on an internal artifact repository / file service)
-npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz
+npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip
 ```
 
 - After installation, `dependencies` in `package.json` records a `file:` path or URL, and the runtime dependency `tls-sig-api-v2` is installed automatically (requires a reachable npm registry).

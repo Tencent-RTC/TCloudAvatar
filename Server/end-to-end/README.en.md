@@ -19,7 +19,7 @@ AvatarKit is a Real-Time Avatar SDK for **backend developers**. The end-to-end v
 | Language | Package | Runtime | Download | API Reference and Integration Guide |
 | --- | --- | --- | --- | --- |
 | Go | `github.com/Tencent-RTC/tcloud-avatarkit-go` | Go 1.23+ | [tcloud-avatarkit-go-latest.zip](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip) | [avatarkit_api_reference_go.en.md](./reference/avatarkit_api_reference_go.en.md) |
-| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz) | [avatarkit_api_reference_nodejs.en.md](./reference/avatarkit_api_reference_nodejs.en.md) |
+| Node.js | `@tencent-rtc/avatarkit` | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.tgz) | [avatarkit_api_reference_nodejs.en.md](./reference/avatarkit_api_reference_nodejs.en.md) |
 
 > Currently only local installation from a downloaded package is supported; installing from a remote repository with `go get` / `npm install` is not supported yet. For detailed steps, see the "Importing the Package" / "Installation and Import" section in each language's API reference.
 
@@ -40,7 +40,7 @@ end-to-end/
 3. Prepare the avatar and persona: use either `AvatarResourceName` / `avatarResourceName` (a resource-library resource that must be created in advance and reach `Ready`; recommended) or `ImageUrl` / `imageUrl` (a custom image that triggers synchronous content moderation) — **choose exactly one**. `Persona` / `persona` is required (≤5000 UTF-8 characters).
 4. Prepare the speech model and voice: `TTSConfig.Model` / `ttsConfig.model` is required, and `VoiceResourceName` / `VoiceId` (`voiceResourceName` / `voiceId`) is **either-or**. `TTSModelDoubao` / `TTSModel.Doubao` supports `Speak` / `speak`, while `TTSModelQwenOmni` / `TTSModel.QwenOmni` supports `Ask` / `ask`.
 5. If you need task information queries or resource management (`SessionManager` / `ResManager`), also prepare `TencentCloudSecretID` / `TencentCloudSecretKey` (`tencentCloudSecretId` / `tencentCloudSecretKey`) for Tencent Cloud API 3.0. These are **not the same credentials** as the SDK secret key, and are not needed when you only create sessions.
-6. Inject the keys through environment variables or a secret management service; do not hardcode them. The SDK only wraps control-plane HTTP and does not handle audio/video, so no PCM or codec preparation is needed.
+6. Inject the keys through environment variables or a secret management service; do not hardcode them. 
 
 ---
 

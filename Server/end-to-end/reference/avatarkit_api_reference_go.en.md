@@ -80,14 +80,6 @@ sequenceDiagram
     Note over BE,AV: Close returning nil means ended or the task no longer exists. Retry Close on failure
 ```
 
-#### Hosted RTC
-
-This protocol **does not support bring-your-own RTC**: `CreateAvatarEffect` has no RTC input parameter, and the `RTCInfo` returned by `DescribeAvatarEffect` is always the server-assigned hosted RTC. Therefore:
-
-- `LiveInfo.RTC` is never `nil`;
-- `SessionOptions` does not provide an `Rtc` field;
-- `Recording` (the recording switch) is always valid in the hosted RTC scenario, with no extra checks needed.
-
 ### Importing the Package
 
 ```go

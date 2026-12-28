@@ -19,7 +19,7 @@ AvatarKit 是面向**后端开发者**的实时虚拟人 SDK，端到端版封�
 | 语言      | 包名                                           | 运行环境        | 下载                                                                                                                                                                             | API 参考与集成指引                                                                           |
 | ------- | -------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | Go      | `github.com/Tencent-RTC/tcloud-avatarkit-go` | Go 1.23+    | [tcloud-avatarkit-go-latest.zip](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip)                   | [avatarkit\_api\_reference\_go.md](./reference/avatarkit_api_reference_go.md)         |
-| Node.js | `@tencent-rtc/avatarkit`                     | Node.js 18+ | [tencent-rtc-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tencent-rtc-avatarkit-nodejs-latest.tgz) | [avatarkit\_api\_reference\_nodejs.md](./reference/avatarkit_api_reference_nodejs.md) |
+| Node.js | `@tencent-rtc/avatarkit`                     | Node.js 18+ | [tcloud-avatarkit-nodejs-latest.tgz](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.tgz) | [avatarkit\_api\_reference\_nodejs.md](./reference/avatarkit_api_reference_nodejs.md) |
 
 > 目前仅支持通过下载安装包的方式本地引入，暂不支持 `go get` / `npm install` 远程仓库安装。详细步骤见各语言的 API 参考文档中「包导入 / 安装与导入」一节。
 
@@ -40,7 +40,7 @@ end-to-end/
 3. 准备形象与人设：`AvatarResourceName` / `avatarResourceName`（资源库资源，需提前创建至 `Ready`，推荐）或 `ImageUrl` / `imageUrl`（自定义图片，会触发同步内容审核），**二选一**；`Persona` / `persona` 必填（≤5000 个 UTF-8 字符）。
 4. 准备语音模型与音色：`TTSConfig.Model` / `ttsConfig.model` 必填，`VoiceResourceName` / `VoiceId`（`voiceResourceName` / `voiceId`）**二选一**。`TTSModelDoubao` / `TTSModel.Doubao` 支持 `Speak` / `speak`，`TTSModelQwenOmni` / `TTSModel.QwenOmni` 支持 `Ask` / `ask`。
 5. 如需任务信息查询或资源管理（`SessionManager` / `ResManager`），另备腾讯云 API 3.0 的 `TencentCloudSecretID` / `TencentCloudSecretKey`（`tencentCloudSecretId` / `tencentCloudSecretKey`），与 SDK 密钥**不是同一凭证**；仅创建会话时无需配置。
-6. 密钥通过环境变量或密钥管理服务注入，不要硬编码。SDK 只做控制面 HTTP 封装，不处理音频/视频，无需准备 PCM 或编解码能力。
+6. 密钥通过环境变量或密钥管理服务注入，不要硬编码。
 
 ---
 

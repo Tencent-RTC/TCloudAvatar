@@ -80,14 +80,6 @@ sequenceDiagram
     Note over BE,AV: Close 返回 nil 表示已结束或任务已不存在；失败时按错误重试 Close
 ```
 
-#### 托管 RTC
-
-本协议**不支持自有 RTC**：`CreateAvatarEffect` 没有 RTC 入参，`DescribeAvatarEffect` 返回的 `RTCInfo` 恒为服务端分配的托管 RTC。因此：
-
-- `LiveInfo.RTC` 永远非 `nil`；
-- `SessionOptions` 不提供 `Rtc` 字段；
-- `Recording`（录制开关）在托管 RTC 场景下始终有效，无需额外判断。
-
 ### 包导入
 
 ```go
