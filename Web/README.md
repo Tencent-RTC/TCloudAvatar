@@ -8,7 +8,7 @@
 
 | 路径 | 内容 |
 |---|---|
-| `sdk/` | `tcloud-avatar-web-1.4.1.tgz`（npm 包）与可直接 `<script type="module">` 引入的单文件 |
+| `sdk/` | `tcloud-avatar-web-1.5.0.tgz`（npm 包）与可直接 `<script type="module">` 引入的单文件 |
 | `docs/zh/`、`docs/en/` | 集成文档、API 说明与音色列表 |
 | `demo/` | 可运行的示例页面 |
 

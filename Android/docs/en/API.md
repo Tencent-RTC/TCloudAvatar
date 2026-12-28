@@ -1,7 +1,7 @@
 # Real-Time Avatar Android SDK API Reference
 
 
-> SDK version: 1.4.1
+> SDK version: 1.5.0
 > Platform: Android (Java 8 / minSdk 21)
 
 ## 1. Overview
@@ -44,6 +44,7 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 | `TCloudAvatarError` | exception | Error object |
 | `TCloudAvatarModerationLevel` | enum | Moderation level |
 | `TCloudAvatarTtsModel` | enum | Speech model |
+| `TCloudAvatarModel` | enum | Backend model |
 | `TCloudAvatarResolution` | enum | Resolution |
 | `TCloudAvatarVideoFit` | enum | Video fill mode |
 | `TCloudAvatarActionResultListener` | interface | Async result callback for microphone / camera operations |
@@ -82,6 +83,7 @@ Invalid parameters return `null` (synchronous validation; no listener fires).
 | `voiceResourceId` | String | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
 | `llmTemperature` | Double | No | Sampling temperature `[0, 2)` |
 | `llmMaxTokens` | Integer | No | Max tokens per turn `[1, 65536]` |
+| `model` | `TCloudAvatarModel` | No | Backend model: `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2` (default); when omitted, defaults to `AVATAR_VU_V2`; cannot change after creation |
 | `resolution` | `TCloudAvatarResolution` | No | Resolution |
 | `moderationLevel` | `TCloudAvatarModerationLevel` | No | Moderation level, defaults to `STRICT` |
 | `region` | `TCloudAvatarRegion` | No | Service region, defaults to `CN` |
@@ -256,7 +258,7 @@ The camera is off by default. When enabled it is published to the room for video
 
 ### 5.5 Enum values
 
-The members of `TCloudAvatarTtsModel` (`QWEN_OMNI` is `0`, `DOUBAO` is `1`) and `TCloudAvatarResolution` are the wire values themselves; read them with `getCode()` / `getValue()`.
+The members of `TCloudAvatarTtsModel` (`QWEN_OMNI` is `0`, `DOUBAO` is `1`), `TCloudAvatarModel` (`AVATAR_VU_V1` / `AVATAR_VU_V2`), and `TCloudAvatarResolution` are the protocol values themselves; read them with `getCode()` / `getValue()`.
 
 ## 6. Join information
 

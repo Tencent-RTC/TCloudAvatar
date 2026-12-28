@@ -1,7 +1,7 @@
 # Real-Time Avatar iOS SDK API Reference
 
 
-> SDK version: 1.4.1
+> SDK version: 1.5.0
 > Platform: iOS (Objective-C; callable from Swift)
 
 ## 1. Overview
@@ -45,6 +45,7 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 | `TCloudAvatarActionResultCompletion` | block | Result callback for microphone / camera operations |
 | `TCloudAvatarSessionUpdate` | class | Session update |
 | `TCloudAvatarLlmConfig` | class | LLM configuration |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | Idle motion configuration |
 
 ## 3. Initialization
 
@@ -71,11 +72,13 @@ Invalid parameters return `nil` (synchronous validation; no listener fires).
 | `resourceId` | NSString | One of two | Generated avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
 | `imageUrl` | NSString | One of two | Real-Time Avatar image URL, public `http(s)` |
 | `welcomeMessage` | NSString | No | Opening-line instruction, up to 200 UTF-8 characters |
+| `idleMotion` | `TCloudAvatarIdleMotion *` | No | Idle motion configuration, see 3.2.2; `nil` omits it; applies only at creation time and cannot be changed while running |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | Speech model: `TCloudAvatarTtsModelQwenOmni` (`0`) / `TCloudAvatarTtsModelDoubao` (`1`); cannot change after creation |
 | `voiceId` | NSString | No | Preset voice name (from the platform voice library); one of voiceId / cloned voice is required at creation (the demo fills a recommended voice when empty) |
 | `voiceResourceId` | NSString | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
 | `llmTemperature` | NSNumber | No | Sampling temperature `[0, 2)` |
 | `llmMaxTokens` | NSNumber | No | Max tokens per turn `[1, 65536]` |
+| `model` | NSString | No | Backend model: `TCloudAvatarModelAvatarVuV1` (`avatar_vu_v1`) / `TCloudAvatarModelAvatarVuV2` (`avatar_vu_v2`, default); defaults to `TCloudAvatarModelAvatarVuV2` when omitted; cannot change after creation |
 | `resolution` | NSString | No | Resolution: `TCloudAvatarResolution720p` (default) / `1080p` / `2K` |
 | `moderationLevel` | `TCloudAvatarModerationLevel` | No | Moderation level, defaults to `Strict` |
 | `region` | `TCloudAvatarRegion` | No | Service region, defaults to `TCloudAvatarRegionCN` |
@@ -95,7 +98,44 @@ Exactly one of `resourceId` and `imageUrl` must be set.
 
 Overseas services **must explicitly set** `TCloudAvatarRegionGlobal`; otherwise the mainland China backend is used.
 
-#### 3.2.2 TCloudAvatarRtcInfo
+#### 3.2.2 TCloudAvatarIdleMotion
+
+Idle motion configuration. **Applies only at task creation and cannot be changed while running**; leaving `options.idleMotion` as `nil` does not configure idle motions.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `enabled` | `NSNumber *` | No | Whether idle motions are enabled; `nil` is treated as enabled, `@NO` explicitly disables them |
+| `recommend` | `NSString *` | No | Recommendation mode: `@"random"` (weighted random) / `@"intelligent"` (persona- and conversation-aware) |
+| `motions` | `NSArray<TCloudAvatarMotion *> *` | No | Custom motion list, up to 50 entries (out-of-range values are rejected by the server) |
+| `motions[].name` | `NSString *` | No | Motion display name, up to 200 characters |
+| `motions[].content` | `NSString *` | No | Motion content description, 1–200 characters |
+| `motions[].weight` | `NSNumber *` | No | Selection weight in `[0.1, 10]`, defaults to `1` (out-of-range values are rejected by the server) |
+| `motions[].motionDescription` | `NSString *` | No | Scenario description used by `intelligent` recommendation, up to 100 characters |
+| `scheduling` | `TCloudAvatarMotionScheduling *` | No | Scheduling parameters |
+| `scheduling.motionInterval` | `NSNumber *` | No | Interval between two motions (seconds) in `[5, 60]`, defaults to `10` (out-of-range values are rejected by the server) |
+| `scheduling.restAfterMotion` | `NSNumber *` | No | Rest duration after a motion (seconds) in `[1, 60]`, defaults to `5` (out-of-range values are rejected by the server) |
+
+```objc
+TCloudAvatarMotion *nod = [[TCloudAvatarMotion alloc] init];
+nod.name = @"Nod";
+nod.content = @"Nod gently";
+nod.weight = @2;
+nod.motionDescription = @"When agreeing or confirming";
+
+TCloudAvatarMotionScheduling *scheduling = [[TCloudAvatarMotionScheduling alloc] init];
+scheduling.motionInterval = @12;
+scheduling.restAfterMotion = @4;
+
+TCloudAvatarIdleMotion *idleMotion = [[TCloudAvatarIdleMotion alloc] init];
+idleMotion.enabled = @YES;
+idleMotion.recommend = @"random";
+idleMotion.motions = @[nod];
+idleMotion.scheduling = scheduling;
+
+options.idleMotion = idleMotion;
+```
+
+#### 3.2.3 TCloudAvatarRtcInfo
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -104,13 +144,13 @@ Overseas services **must explicitly set** `TCloudAvatarRegionGlobal`; otherwise 
 | `userSig` | NSString | Conditional | Task-management signature; required unless `userSigProvider` is set |
 | `userSigProvider` | block | Conditional | Signature provider, called before every request |
 
-#### 3.2.3 Return value
+#### 3.2.4 Return value
 
 | Type | Description |
 |---|---|
 | `TCloudAvatarClient` | The client; `nil` when parameters are invalid |
 
-#### 3.2.4 Example
+#### 3.2.5 Example
 
 ```objc
 TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"1400000000"
@@ -250,9 +290,9 @@ The camera is off by default. When enabled it is published to the room for video
 
 `Strict` (default) / `Off`. `Off` may still be raised to `Strict` by the server policy.
 
-### 5.5 Speech model and resolution values
+### 5.5 Speech model, backend model, and resolution values
 
-`TCloudAvatarTtsModelQwenOmni` (`0`) and `TCloudAvatarTtsModelDoubao` (`1`) are the speech model values; `TCloudAvatarResolution720p`, `TCloudAvatarResolution1080p` and `TCloudAvatarResolution2K` are the resolution values.
+`TCloudAvatarTtsModelQwenOmni` (`0`) and `TCloudAvatarTtsModelDoubao` (`1`) are the speech model values; `TCloudAvatarModelAvatarVuV1` (`@"avatar_vu_v1"`) and `TCloudAvatarModelAvatarVuV2` (`@"avatar_vu_v2"`) are the backend model values; `TCloudAvatarResolution720p`, `TCloudAvatarResolution1080p` and `TCloudAvatarResolution2K` are the resolution values.
 
 ## 6. Join information
 
@@ -273,3 +313,9 @@ The avatar's user ID is not part of the public contract; subscribe to the main v
 - Callbacks are delivered on the **main queue** by default; `callbackQueue` can override it.
 - The SDK uses its own serial queue for network and timers; it never blocks the caller.
 - The SDK does not observe foreground/background. If the app is suspended or killed, the server ends the task and stops billing after the heartbeat timeout; call `stop` when the user leaves if you want it ended immediately.
+
+## 8. Changelog
+
+| Version | Release date | Changes |
+|---|---|---|
+| 1.5.0 | 2026-12-22 | **Idle motion configuration**: Added `idleMotion` (`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`) with enable/disable toggle, random or intelligent recommendation, custom motion list (name, content, weight, scenario description), and interval/rest scheduling; applies only at task creation and cannot be changed while running.<br>**Backend model switching**: Added `model` (`TCloudAvatarModelAvatarVuV1` / `TCloudAvatarModelAvatarVuV2`, wire values `avatar_vu_v1` / `avatar_vu_v2`); iOS defaults to `avatar_vu_v2` and can explicitly switch back to the legacy model. |

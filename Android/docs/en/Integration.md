@@ -49,6 +49,38 @@ repositories {
 
 > With AGP 7.0+, declare repositories in `dependencyResolutionManagement` in `settings.gradle`.
 
+### 1.3 ProGuard / R8 configuration
+
+The SDK's AAR ships consumer ProGuard rules (merged automatically by the Android Gradle Plugin). Once your release build enables code shrinking and obfuscation, the SDK's public API is kept automatically — **no manual keep rules are required**.
+
+**Gradle configuration example**
+
+```gradle
+android {
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+```
+
+With `minifyEnabled true` enabled (AGP uses R8 by default; legacy ProGuard is also supported), no changes to `proguard-rules.pro` are needed.
+
+**Notes**
+
+- Do not remove or override the AAR's consumer rules, and do not shrink or rename the public classes and interfaces under `com.tencent.cloudavatar` (such as `TCloudAvatar`, `TCloudAvatarClient`, `TCloudAvatarOptions`, `TCloudAvatarSessionUpdate`, `TCloudAvatarLlmConfig`, `TCloudAvatarIdleMotion`, the enums, and the listener interfaces).
+- If you use an unconventional integration flow (for example merging or repackaging the AAR yourself, or obfuscating the SDK separately), make sure those public classes and interfaces are kept. You can use:
+
+  ```proguard
+  -keep public class com.tencent.cloudavatar.* { public *; }
+  -keep public interface com.tencent.cloudavatar.* { *; }
+  ```
+
+- TRTC is a host dependency (not bundled in the AAR and provided by the host). The SDK already declares `-dontwarn com.tencent.trtc.**` and `-dontwarn com.tencent.rtmp.**`; projects that do not include TRTC will not fail to build, and projects using Mode A must provide the TRTC dependency themselves.
+- If you see `NoSuchMethodError`, `NoSuchFieldError`, or missing `com.tencent.cloudavatar.*` classes after enabling obfuscation, check: whether your custom `proguardFiles` prevents the AAR's consumer rules from taking effect; whether you added `-keep` / `-dontwarn` rules that conflict with the SDK; whether a repackaging tool strips the SDK's public classes.
+
 ## 2. Integration Modes and Responsibilities
 
 ### 2.1 Responsibilities

@@ -1,8 +1,8 @@
 # 实时虚拟人 Web SDK 接口文档
 
 
-> 最近更新时间：2026-11-26
-> SDK 版本：1.4.1
+> 最近更新时间：2026-12-16
+> SDK 版本：1.5.0
 > 适用平台：Web（浏览器）
 
 ## 1. 概述
@@ -36,6 +36,7 @@
 | `TCloudAvatar` | class | 入口类（`TCloudAvatar.createAvatarClient(options)`），见第 3 节 |
 | `TCloudAvatarOptions` | class | 创建参数，见 3.2.1 |
 | `TCloudAvatarRtcInfo` | class | 鉴权与身份信息，见 3.2.2 |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | 待机动作配置，见 3.2.3 |
 | `TCloudAvatarClient` | class | 客户端，见第 4 节 |
 | `TCloudAvatarTaskState` | object | 任务状态枚举，见 5.1 |
 | `TCloudAvatarUpdateResult` | object | 指令受理结果枚举，见 5.2 |
@@ -44,9 +45,9 @@
 | `TCloudAvatarModerationLevel` | object | 内容审核策略枚举，见 5.7 |
 | `TCloudAvatarRegion` | object | 服务区域枚举，见 3.2.1 |
 | `TCloudAvatarError` | class | 错误对象，见 5.6 |
-| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | string[] / object | 受支持的取值，见 5.5 |
+| `TTS_MODELS` / `MODELS` / `RESOLUTIONS` / `END_REASONS` | string[] / object | 受支持的取值，见 5.5 |
 | `TCloudAvatarTaskStateName` / `TCloudAvatarUpdateResultName` / `TCloudAvatarErrorCodeName` / `TCloudAvatarModerationLevelName` / `TCloudAvatarRegionName` | function | 数值枚举转名称，见 5.5 / 5.7 |
-| `TCloudAvatarTtsModel` / `TCloudAvatarResolution` / `TCloudAvatarEndReason` | object | 枚举，成员值即接口取值，见 5.5 |
+| `TCloudAvatarTtsModel` / `TCloudAvatarModel` / `TCloudAvatarResolution` / `TCloudAvatarEndReason` | object | 枚举，成员值即接口取值，见 5.5 |
 
 ## 3. 初始化
 
@@ -81,11 +82,13 @@ import {
 | `resourceId` | string | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
 | `imageUrl` | string | 二选一 | 实时虚拟人形象图地址，需为公网可访问的 `http(s)` 地址 |
 | `welcomeMessage` | string | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
+| `idleMotion` | `TCloudAvatarIdleMotion` | 否 | 待机动作配置，见 3.2.3；不传则不配置，创建后不可热更新 |
 | `ttsModel` | number | 是 | 语音模型，取值 `TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`）；创建后不可修改 |
 | `voiceId` | string | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
 | `voiceResourceId` | string | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
 | `llmTemperature` | number | 否 | 采样温度，取值范围 `[0, 2)` |
 | `llmMaxTokens` | number | 否 | 单轮回复最大 token 数，取值范围 `[1, 65536]` |
+| `model` | string | 否 | 后端模型，取值 `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2`（默认）；不传时 SDK 默认使用 `AVATAR_VU_V2`，创建后不可修改 |
 | `resolution` | string | 否 | 分辨率，取值 `TCloudAvatarResolution.P720`（默认）/ `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
 | `trtcSdk` | object | 否 | Web 专用：实时音视频 SDK **模块**（默认导出对象，不是引擎实例）；设置 `videoContainer` 时必填（或使用全局 `window.TRTC`） |
 | `videoContainer` | Element / string | 否 | Web 专用：实时虚拟人画面容器（元素或其 id）。**设置后启用内置房间层**（进房、订阅、渲染、音频播放、自动开麦）；省略时只做任务管理，不接触音视频链路 |
@@ -116,13 +119,64 @@ import {
 
 所有字段均可通过构造参数或同名 setter 设置。
 
-#### 3.2.3 返回参数
+#### 3.2.3 TCloudAvatarIdleMotion
+
+待机动作配置。**仅在创建时生效，任务运行中不可热更新**；不设置 `options.idleMotion` 时不启用待机动作。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `enabled` | boolean | 否 | 是否启用待机动作，默认 `true`；为 `false` 时其余字段无意义 |
+| `recommend` | string | 否 | 推荐方式：`random`（加权随机，默认）/ `intelligent`（按人设与对话推荐） |
+| `motions` | `TCloudAvatarMotion[]` | 否 | 自定义动作列表，最多 50 条 |
+| `motions[].name` | string | 是 | 动作展示名，最长 200 字符 |
+| `motions[].content` | string | 是 | 动作执行文本，1~200 字符 |
+| `motions[].weight` | number | 否 | 抽取权重，取值范围 `[0.1, 10]`，默认 `1` |
+| `motions[].motionDescription` | string | 否 | 该静默动作的适用场景说明，用于 `intelligent` 推荐时选择动作；最长 100 字符 |
+| `scheduling` | `TCloudAvatarMotionScheduling` | 否 | 动作节奏配置 |
+| `scheduling.motionInterval` | number | 否 | 两次动作间隔，取值范围 `[5, 60]` 秒，默认 `10` |
+| `scheduling.restAfterMotion` | number | 否 | 动作后静止时长，取值范围 `[1, 60]` 秒，默认 `5` |
+
+`motionDescription` 用于说明这个动作**“何时适合使用”**，例如「适合友好、轻松的交流氛围」；当 `recommend` 为 `intelligent` 时，服务端会据此选择动作。动作具体做什么由 `content` 描述。
+
+启用待机动作时，SDK 会自动使用自定义动作来源，无需额外配置。
+
+```js
+import {
+  TCloudAvatarIdleMotion,
+  TCloudAvatarMotion,
+  TCloudAvatarMotionScheduling,
+} from 'tcloud-avatar-web'
+
+const options = new TCloudAvatarOptions({
+  // ...必填项
+  idleMotion: new TCloudAvatarIdleMotion({
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      new TCloudAvatarMotion({
+        name: '点头',
+        content: '轻轻点头',
+        weight: 2,
+        motionDescription: '赞同或确认时',
+      }),
+    ],
+    scheduling: new TCloudAvatarMotionScheduling({
+      motionInterval: 12,
+      restAfterMotion: 4,
+    }),
+  }),
+})
+```
+
+待机动作仅在创建任务时生效，任务运行期间不能修改；不设置 `idleMotion` 时，实时虚拟人按默认行为运行。请按上表填写配置，单次配置内容请控制在 8 KB 以内，超出时会返回参数错误。配置中的取值和组合由服务端在启动任务时校验；若配置不被接受，任务会启动失败（`Status=failed`），请提示用户检查待机动作设置。使用前请确认对应服务端环境已开通待机动作能力。
+
+#### 3.2.4 返回参数
 
 | 类型 | 说明 |
 |---|---|
 | `TCloudAvatarClient` | 实时虚拟人客户端，接口见第 4 节 |
 
-#### 3.2.4 示例
+#### 3.2.5 示例
 
 ```js
 import {
@@ -451,9 +505,10 @@ client.start()
 | 导出项 | 类型 | 说明 |
 |---|---|---|
 | `TCloudAvatarTtsModel` | object | 语音模型：`QWEN_OMNI`（`0`）/ `DOUBAO`（`1`） |
+| `TCloudAvatarModel` | object | 后端模型：`AVATAR_VU_V1`（`avatar_vu_v1`）/ `AVATAR_VU_V2`（`avatar_vu_v2`） |
 | `TCloudAvatarResolution` | object | 分辨率：`P720` / `P1080` / `P2K` |
 | `TCloudAvatarEndReason` | object | 结束原因，见 5.6 |
-| `TTS_MODELS` / `RESOLUTIONS` / `END_REASONS` | 受支持取值的集合 | 用于遍历/校验 |
+| `TTS_MODELS` / `MODELS` / `RESOLUTIONS` / `END_REASONS` | 受支持取值的集合 | 用于遍历/校验 |
 | `TCloudAvatarTaskStateName(state)` | function | 状态数值转状态名 |
 | `TCloudAvatarUpdateResultName(result)` | function | 指令结果数值转名称 |
 | `TCloudAvatarErrorCodeName(code)` | function | 错误码数值转名称 |

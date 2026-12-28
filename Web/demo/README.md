@@ -1,6 +1,6 @@
 # 示例页面
 
-　版本：**1.4.1**
+　版本：**1.5.0**
 
 ## 怎么跑
 
@@ -21,6 +21,7 @@ AVATAR_ENDPOINT=https://your-endpoint.example.com node serve.mjs
 |---|---|
 | AppId / UserId | 任务管理鉴权身份 |
 | Secret | TRTC SDK SecretKey，仅在本页本地用于计算 userSig，不会上传 |
+| Model | 后端模型：`avatar_vu_v2`（默认）或 `avatar_vu_v1` |
 | Persona | 人设，必填 |
 | ImageUri / 实时虚拟人 ID | 二选一 |
 | TTS Provider | `doubao`（支持指定播报）或 `qwen_omni`（支持对话） |
