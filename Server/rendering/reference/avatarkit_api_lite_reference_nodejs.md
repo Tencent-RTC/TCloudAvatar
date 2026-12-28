@@ -102,7 +102,7 @@ sequenceDiagram
 ```bash
 
 # 使用本地路径安装
-npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
+npm install /path/to/tcloud-avatarkit-lite-nodejs-<version>.tgz
 
 # 或使用 URL 安装（包托管在内网制品库 / 文件服务时）
 npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-nodejs-latest.tgz

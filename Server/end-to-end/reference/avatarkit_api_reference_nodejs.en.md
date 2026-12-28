@@ -82,14 +82,14 @@ sequenceDiagram
 
 ### Installation and Import
 
-**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip))**
+**Option 1: Install from a local tgz package ([download](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.zip))**
 
 ```bash
 # Install using a local path
-npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
+npm install /path/to/tcloud-avatarkit-nodejs-<version>.tgz
 
 # Or install using a URL (when the package is hosted on an internal artifact repository / file service)
-npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip
+npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.zip
 ```
 
 - After installation, `dependencies` in `package.json` records a `file:` path or URL, and the runtime dependency `tls-sig-api-v2` is installed automatically (requires a reachable npm registry).

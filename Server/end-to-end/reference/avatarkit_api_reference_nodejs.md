@@ -82,14 +82,14 @@ sequenceDiagram
 
 ### 安装与导入
 
-**方式一：从本地 tgz 包安装（[下载地址](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip)）**
+**方式一：从本地 tgz 包安装（[下载地址](https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.zip)）**
 
 ```bash
 # 使用本地路径安装
-npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
+npm install /path/to/tcloud-avatarkit-nodejs-<version>.tgz
 
 # 或使用 URL 安装（包托管在内网制品库 / 文件服务时）
-npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-go-latest.zip
+npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-nodejs-latest.zip
 ```
 
 - 安装后 `package.json` 的 `dependencies` 中会记录为 `file:` 路径或 URL，运行期依赖 `tls-sig-api-v2` 会自动安装（需要可用的 npm 源）。

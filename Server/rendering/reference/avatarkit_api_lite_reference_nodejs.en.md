@@ -102,7 +102,7 @@ sequenceDiagram
 ```bash
 
 # Install using a local path
-npm install /path/to/tencent-rtc-avatarkit-nodejs-<version>.tgz
+npm install /path/to/tcloud-avatarkit-lite-nodejs-<version>.tgz
 
 # Or install using a URL (when the package is hosted on an internal artifact repository / file service)
 npm install https://mediacloud-76607.gzc.vod.tencent-cloud.com/cloudeffect/download/TCloudAvatar/latest/tcloud-avatarkit-lite-nodejs-latest.tgz
