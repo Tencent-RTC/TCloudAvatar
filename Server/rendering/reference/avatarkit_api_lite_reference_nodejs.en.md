@@ -11,6 +11,7 @@
 - [Session Methods](#session-methods)
 - [Events and States](#events-and-states)
 - [Result Types](#result-types)
+- [Resource Management (ResManager)](#resource-management-resmanager)
 - [Error Handling](#error-handling)
 - [Other Exports](#other-exports)
 - [Constraints and Limitations](#constraints-and-limitations)
@@ -28,7 +29,7 @@ The SDK provides two explicit calls that correspond to these phases:
 
 | Step | API | What it produces | 
 | ------ | ---------------------------------------- | ---------------------------- |
-| ① Create a task | `await client.createAvatarSession(opts)` |
+| ① Create a task | `await client.createAvatarSession(opts)` | A **session task** (server-side `connecting`) |
 | ② Start the session | `await session.start()` | A **long-lived WebSocket connection** | 
 
 > Note: `start` must be called within 30 seconds after the task is created; otherwise the session is closed automatically.
@@ -47,6 +48,8 @@ Four roles are involved:
 - **Control plane** (your backend ⇄ Avatar backend service): HTTP task creation + long-lived WebSocket connection, wrapped by the AvatarKit SDK.
 - **Media plane** (Avatar backend service → RTC → APP client): Real-Time Avatar audio and video never passes through your backend; the Avatar service pushes it directly to RTC and the APP client subscribes via the RTC SDK.
 - **RTC join details**: For hosted RTC, your backend passes the client's own join credentials from `liveInfo.rtc`. For bring-your-own RTC, the client joins with its own credentials; `SessionOptions.rtc` configures the avatar publisher, not the client's identity.
+- **Management plane** (your backend ⇄ Tencent Cloud API 3.0): `client.getResManager()` returns `ResManager`, which provides creation, query, and deletion of resource-library resources (Real-Time Avatar appearances / voices / media files); see [Resource Management (ResManager)](#resource-management-resmanager). This facade uses different authentication and a different domain from session creation, and requires an extra set of Tencent Cloud API keys.
+- **Resource references**: `AvatarSpec.resourceName` is an avatar resource name in the resource library; create it with `ResManager.createAvatarResource`, query it until `Ready`, then pass it in.
 
 #### Sequence Diagram
 
@@ -122,7 +125,10 @@ Importing works exactly the same as with an npm installation:
 
 ```ts
 // TypeScript / ESM style
-import { createClient, Region, EventType, State, AvatarKitError, Code } from '@tencent-rtc/avatarkit';
+import {
+  createClient, Region, EventType, State, AvatarKitError, Code,
+  ResourceStatus, ResourceMediaType, TTSModel,
+} from '@tencent-rtc/avatarkit';
 
 // CommonJS
 const { createClient, Region, EventType, State } = require('@tencent-rtc/avatarkit');
@@ -135,7 +141,7 @@ The build output is CommonJS (`dist/index.js`) and ships type declarations (`dis
 | Item | Description |
 | ------- | --------------------------------------------------- |
 | Node.js | 18.0.0 or later (requires native `AbortController` / `AbortSignal`) |
-| Runtime dependencies | `ws` (WebSocket), `tls-sig-api-v2` (Tencent Cloud's official UserSig signing implementation) |
+| Runtime dependencies | `ws` (WebSocket), `tls-sig-api-v2` (Tencent Cloud's official UserSig signing implementation); `ResManager`'s `TC3-HMAC-SHA256` signing uses only Node's built-in `crypto` / `https`, with no official Tencent Cloud SDK |
 | Native modules | Not required |
 | Audio encoding | Not provided. The SDK accepts raw PCM bytes (`Uint8Array` / `Buffer`) only |
 
@@ -143,9 +149,9 @@ The build output is CommonJS (`dist/index.js`) and ships type declarations (`dis
 
 | Convention | Description |
 | ----- | -------------------------------------------------------------------- |
-| Async | Except for `createClient` and `on`, all methods return a `Promise` |
+| Async | Except for `createClient`, `getResManager`, and `on`, all methods return a `Promise` |
 | Failures | Uniformly thrown / rejected as `AvatarKitError`; see [Error Handling](#error-handling) |
-| Cancellation and timeouts | Methods optionally accept an `AbortSignal` (such as `AbortSignal.timeout(ms)`) to cancel a wait or tighten a timeout |
+| Cancellation and timeouts | Methods optionally accept an `AbortSignal` (such as `AbortSignal.timeout(ms)`) to cancel a wait or tighten a timeout; the six `ResManager` methods support it too |
 | Duration units | All duration configurations are in **milliseconds** (`userSigExpireMs`, `requestTimeoutMs`, `createRetryBackoffMs`) |
 | Time types | Points in time are `Date`; `undefined` when there is no value |
 
@@ -162,11 +168,16 @@ async function main() {
     region: Region.CN, // Overseas deployments must explicitly set Region.Overseas
     sdkAppId: 1400000000,
     secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+
+    // The following two fields are obtained from the Tencent Cloud console and are only used by getResManager (Tencent Cloud API 3.0).
+    // Both can be omitted when getResManager is not called; this example still works.
+    tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+    tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
   });
 
   // ② Create a task: returns a Session in State.Idle
   const session = await client.createAvatarSession({
-    avatar: { persona: 'You are a Real-Time Avatar assistant', imageUrl: 'https://example.com/avatar.png' }, // Choose exactly one of resourceId and imageUrl
+    avatar: { persona: 'You are a Real-Time Avatar assistant', imageUrl: 'https://example.com/avatar.png' }, // Choose exactly one of resourceName and imageUrl
   });
 
   // ③ Register events: must be done before start(), otherwise the first state transition and room-entry info are missed
@@ -199,7 +210,7 @@ async function main() {
 
 ### createClient
 
-Creates an SDK client. **This is the only place where a configuration error throws an exception**; missing configuration surfaces at startup. `Client` is stateless, can be shared across multiple concurrent requests, and can be reused over the long term; one `Client` corresponds to one TRTC application (one `sdkAppId` + one secret key).
+Creates an SDK client. **This is the only place where a configuration error throws an exception**; missing configuration surfaces at startup. `Client` is stateless, can be shared across multiple concurrent requests, and can be reused over the long term; one `Client` corresponds to one TRTC application (one `sdkAppId` + one secret key); if you use `ResManager`, configure a separate set of Tencent Cloud API keys as well.
 
 ```ts
 function createClient(opts: ClientOptions): Client;
@@ -234,11 +245,19 @@ interface ClientOptions {
   userSigExpireMs?: number;
   requestTimeoutMs?: number;
   httpAgent?: https.Agent;
+
+  // The following two fields are only used by getResManager (Tencent Cloud API 3.0).
+  // They can be omitted when getResManager is not called.
+  tencentCloudSecretId?: string;
+  tencentCloudSecretKey?: string;
+
   createRetryMaxAttempts?: number;
   createRetryBackoffMs?: number[];
   logger?: Logger;
 }
 ```
+
+The parameter of `createClient`. **Except for `sdkAppId` and `secretKey`, an omitted field means "use the default"**; omitting `tencentCloudSecretId` / `tencentCloudSecretKey` means "the Tencent Cloud API 3.0 management plane is not enabled".
 
 | Field | Type | Required | Description |
 | ------------------------ | ------------- | ---- | ------------------------------------------------------------------------------ |
@@ -246,8 +265,10 @@ interface ClientOptions {
 | `sdkAppId` | `number` | Yes | TRTC application ID |
 | `secretKey` | `string` | Yes | The SDK secret key of that application (console: "Application Management → Application Information → Application Overview → SDK Secret Key") |
 | `userSigExpireMs` | `number` | No | Signature validity period in milliseconds. Defaults to `86400000` (24h), upper limit 30 days; valid values are at least `1000` (signing uses seconds) |
-| `requestTimeoutMs` | `number` | No | Timeout for a single HTTP request in milliseconds. Defaults to `15000` |
-| `httpAgent` | `https.Agent` | No | Overrides the SDK's keep-alive agent for **HTTPS task-creation requests only**. WebSocket connections do not use this agent. |
+| `requestTimeoutMs` | `number` | No | Timeout for a single HTTP request in milliseconds. Defaults to `15000`; shared by session creation and `ResManager` |
+| `httpAgent` | `https.Agent` | No | Overrides the SDK's keep-alive agent, **used for HTTPS task creation and `ResManager`'s cloud API requests**. WebSocket connections do not use this agent |
+| `tencentCloudSecretId` | `string` | Conditionally required | Tencent Cloud API key `SecretId`, used as the `Credential` in `TC3-HMAC-SHA256` signing. **Required when using `ResManager`**; not validated by `createClient` |
+| `tencentCloudSecretKey` | `string` | Conditionally required | Tencent Cloud API key `SecretKey`, the TC3 signing key. **It is not the same credential as `secretKey` and cannot replace it**; required when using `ResManager`; not validated by `createClient` |
 | `createRetryMaxAttempts` | `number` | No | Total number of attempts for the HTTP creation phase of `createAvatarSession`. Omitted, `0`, or `1` means no retry |
 | `createRetryBackoffMs` | `number[]` | No | Wait duration in milliseconds before each retry; the last value is reused once exhausted; empty means immediate retry |
 | `logger` | `Logger` | No | Structured logger; see [Logger](#logger). Defaults to `console`, with `debug` level silenced |
@@ -258,16 +279,44 @@ interface ClientOptions {
 
 #### secretKey
 
-> **This is the only secret in the entire SDK that you need to safeguard**. The key is used to sign `UserSig` (HTTP and WebSocket authentication) and the room-entry `Token` in bring-your-own RTC scenarios. The SDK never writes it to logs or error messages.
-> **Do not print the `ClientOptions` object directly** (`console.log` / `JSON.stringify` output the key verbatim). When you need to describe the configuration, use `describeClientOptions(opts)`, which always returns `'ClientOptions{[redacted]}'`.
+> **This is the only secret on the session side that you need to safeguard**. The key is used to sign `UserSig` (HTTP and WebSocket authentication) and the room-entry `Token` in bring-your-own RTC scenarios. The SDK never writes it to logs or error messages.  
+> **Do not print the `ClientOptions` object directly** (`console.log` / `JSON.stringify` output the key verbatim). When you need to describe the configuration, use `describeClientOptions(opts)`, which outputs `secretKey` and `tencentCloudSecretKey` as `[redacted]`.
+>
+> If you also use `ResManager`, you must **separately** configure the Tencent Cloud API keys `tencentCloudSecretId` / `tencentCloudSecretKey`; see below. The two credential sets cannot replace each other.
 
 #### userSigExpireMs
 
 > The longer the signature validity period, the longer the window in which an intercepted signature can be exploited. A short validity period is better practice. Signature expiry **does not affect** already established sessions; reconnection works as usual too.
 
+#### tencentCloudSecretId / tencentCloudSecretKey
+
+**Needed only when using `ResManager`**. `ResManager` calls the Tencent Cloud API 3.0; `tencentCloudSecretId` / `tencentCloudSecretKey` are the cloud API keys used for `TC3-HMAC-SHA256` signing. **The request body does not need the caller's account ID `AppId`**; account ownership is verified by the signing credential and the server, and `SdkAppId` is filled in automatically from `sdkAppId`.
+
+```ts
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+```
+
+| Item | Description |
+|---|---|
+| `createClient` validation | **Does not validate** these two fields; omitting them is legal (no configuration needed when only `createAvatarSession` is used) |
+| `getResManager` validation | Both must be present (both non-empty strings); if either is missing, `AvatarKitError{ code: Code.InvalidRequest }` is thrown and no request is sent |
+| Relationship with `region` | The domain is fixed at `https://trtc.tencentcloudapi.com/`; `X-TC-Region` varies with `region`: `Region.CN` (default) uses `ap-shanghai`, `Region.Overseas` uses `ap-singapore` |
+| Redaction | `tencentCloudSecretKey` is redacted just like `secretKey`; `tencentCloudSecretId` is not a secret but is not actively printed in logs either |
+
+> **Server clock**: a deviation of more than 5 minutes between `X-TC-Timestamp` and the server time results in `AuthFailure.SignatureExpire`.
+
+#### httpAgent
+
+Can be used to inject a custom agent, a proxy, or test-environment domain rewriting. **The session control plane and the cloud API 3.0 management plane share this agent and `requestTimeoutMs`**, but use different request domains; WebSocket connections do not use this agent.
+
 #### createRetryMaxAttempts / createRetryBackoffMs
 
-Configures retries for the HTTP creation phase of `createAvatarSession`. **No retry by default**.
+Configures retries for the HTTP creation phase of `createAvatarSession`. **No retry by default**. The six `ResManager` methods are not affected by these two fields; see [Resource Management (ResManager)](#resource-management-resmanager).
 
 ```ts
 const client = createClient({
@@ -292,7 +341,7 @@ interface Logger {
 }
 ```
 
-Can be adapted directly to logging libraries such as pino / winston. The SDK guarantees that secret keys, `UserSig`, session tickets, and full connection URLs do not appear in logs.
+Can be adapted directly to logging libraries such as pino / winston. The SDK guarantees that secret keys, `UserSig`, `Authorization`, session tickets, and full connection URLs do not appear in logs.
 
 ```ts
 import pino from 'pino';
@@ -307,6 +356,28 @@ const client = createClient({
     error: (msg, meta) => log.error(meta ?? {}, msg),
   },
 });
+```
+
+### getResManager
+
+Obtains the **resource management** facade. At the same level as `createAvatarSession`, stateless, reusable over the long term, shareable across concurrent requests; it starts no background timers and caches no results.
+
+```ts
+class Client {
+  getResManager(): ResManager;
+}
+```
+
+When credentials are missing, a synchronous `AvatarKitError{ code: Code.InvalidRequest }` is thrown (either `tencentCloudSecretId` or `tencentCloudSecretKey` is missing) and no request is sent. See [Resource Management (ResManager)](#resource-management-resmanager).
+
+```ts
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+const resMgr = client.getResManager();
 ```
 
 ---
@@ -342,7 +413,7 @@ All failures throw `AvatarKitError` with `phase` `"create"`:
 | -------------------------------------------------- | -------------------------------------------- |
 | `userId` is empty | `Code.MissingParameter`; no request sent |
 | `avatar.persona` is empty | `Code.MissingParameter`; no request sent |
-| Both or neither of `avatar.resourceId` and `avatar.imageUrl` are provided | `Code.InvalidRequest`; no request sent |
+| Both or neither of `avatar.resourceName` and `avatar.imageUrl` are provided | `Code.InvalidRequest`; no request sent |
 | `resolution` is not `''` / `'720p'` / `'1080p'` / `'2k'` | `Code.InvalidRequest`; no request sent |
 | `moderation` is not `''` / `'strict'` / `'disabled'` | `Code.InvalidRequest`; no request sent |
 | `rtc` is set but `roomId` or `userId` is empty | `Code.InvalidRequest`; no request sent |
@@ -360,7 +431,7 @@ let session;
 try {
   session = await client.createAvatarSession({
     userId: 'user_001',
-    avatar: { persona: 'You are a Real-Time Avatar assistant', resourceId: 'res_001' },
+    avatar: { persona: 'You are a Real-Time Avatar assistant', resourceName: 'my-avatar-01' },
     resolution: Resolution.P720,
     moderation: Moderation.Strict,
   });
@@ -401,7 +472,7 @@ interface SessionOptions {
 ```ts
 interface AvatarSpec {
   persona: string;
-  resourceId?: string;
+  resourceName?: string;
   imageUrl?: string;
 }
 ```
@@ -409,16 +480,25 @@ interface AvatarSpec {
 | Field | Type | Required | Description |
 | ------------ | -------- | ---- | -------------------------------- |
 | `persona` | `string` | Yes | Persona prompt, non-empty; a 5000-character limit is recommended |
-| `resourceId` | `string` | Conditionally required | Public appearance resource ID. **Choose exactly one** of this and `imageUrl` |
-| `imageUrl` | `string` | Conditionally required | Custom appearance image URL. **Choose exactly one** of this and `resourceId` |
+| `resourceName` | `string` | Conditionally required | Avatar resource name in the resource library; only avatar-type resources are supported. **Choose exactly one** of this and `imageUrl` |
+| `imageUrl` | `string` | Conditionally required | Custom appearance image URL. **Choose exactly one** of this and `resourceName` |
 
 ```ts
-// Use a public appearance
-{ persona: 'You are a Real-Time Avatar assistant', resourceId: 'res_001' }
+// Use a resource-library appearance
+{ persona: 'You are a Real-Time Avatar assistant', resourceName: 'my-avatar-01' }
 
 // Use a custom image
 { persona: 'You are a Real-Time Avatar assistant', imageUrl: 'https://example.com/avatar.png' }
 ```
+
+> `resourceName` can be created with [ResManager](#resource-management-resmanager)'s `createAvatarResource`; query it until `ResourceStatus.Ready`, then pass its `resourceName` here. The SDK only performs the local "choose exactly one of `imageUrl`" validation and does not validate the resource name format or status; the server passes through the error codes below (`phase` is `"create"`):
+>
+> | Case | Server `code` |
+> | --- | --- |
+> | Invalid resource name format or mismatched resource type | `Code.InvalidParameter` |
+> | Resource does not exist | `Code.ResourceNotFound` |
+> | Resource is not `Ready` | `FailedOperation` (no corresponding `Code` member; compare `e.code` with the string) |
+> | Resource ownership mismatch (a private resource does not belong to the current application and user, or a public resource does not belong to the current application) | `Code.OperationDenied` |
 
 ### Resolution
 
@@ -466,7 +546,7 @@ The SDK takes `AppId` from `ClientOptions.sdkAppId` and signs `Token` for the av
 ```ts
 const session = await client.createAvatarSession({
   userId: 'user_001',
-  avatar: { persona: 'You are a Real-Time Avatar assistant', resourceId: 'res_001' },
+  avatar: { persona: 'You are a Real-Time Avatar assistant', resourceName: 'my-avatar-01' },
   rtc: { roomId: 'room_8888', userId: 'avatar_stream' },
 });
 ```
@@ -488,7 +568,7 @@ const session = await client.createAvatarSession({
 | `action(text: string, signal?: AbortSignal): Promise<void>` | `Live` | Command **accepted**, not necessarily action completed |
 | `interrupt(signal?: AbortSignal): Promise<void>` | `Live` | Command **accepted**, not necessarily output stopped |
 | `resetPose(signal?: AbortSignal): Promise<void>` | `Live` | Reset **completed** |
-| `close(signal?: AbortSignal): Promise<void>` | Any | Local cleanup is complete, unless `signal` interrupted this call while it was waiting for another close |
+| `close(signal?: AbortSignal): Promise<void>` | Any | Local close is complete; if waiting for another close call, `signal` may also make this call return early |
 | `on(event: EventType, handler: EventHandler): void` | Any | — |
 
 ### start
@@ -927,6 +1007,272 @@ interface HostedRtcInfo {
 
 ---
 
+## Resource Management (ResManager)
+
+`ResManager` provides creation, query, and deletion of resources in the resource library. Creation is handled asynchronously; poll `describeResource` until the status becomes `Ready`.
+
+### Resource Enums and Resource
+
+```ts
+enum ResourceStatus {
+  Processing = 'Processing', // Processing
+  Ready = 'Ready',           // Available
+  Fail = 'Fail',             // Processing failed, unavailable
+  Deleted = 'DELETED',       // Deleted
+}
+
+enum ResourceRequestType {
+  Voice = 'voice',   // Voice; mediaType can only be audio
+  Avatar = 'avatar', // Real-Time Avatar appearance; mediaType can only be image
+  File = 'file',     // Media file; image/audio/video all allowed
+}
+
+enum ResourceMediaType {
+  Image = 'image',
+  Audio = 'audio',
+  Video = 'video',
+}
+
+// Only used by createVoiceResource to indicate the training model of a voice resource;
+// the rendering edition's createAvatarSession does not expose voice model configuration,
+// but the model must still be specified when creating a resource.
+enum TTSModel {
+  QwenOmni = 0, // qwen_omni
+  Doubao = 1,   // doubao
+}
+
+interface Resource {
+  resourceName: string;
+  requestType: ResourceRequestType;
+  mediaType: ResourceMediaType;
+  status: ResourceStatus;
+}
+
+interface ResourceResult {
+  resourceName: string; // Resource name returned by the server (passed in or generated)
+  status: ResourceStatus; // Always Processing on creation; always DELETED on deletion
+}
+
+interface ResourceListResult {
+  total: number;
+  items: Resource[];
+}
+```
+
+| Type | Values | Description |
+|---|---|---|
+| `ResourceStatus` | `Processing` / `Ready` / `Fail` / `DELETED` | Resource status verbatim, **case-sensitive**, not mixed with `Status` (task status) or `State` (connection lifecycle state) |
+| `ResourceRequestType` | `voice` / `avatar` / `file` | Resource type |
+| `ResourceMediaType` | `image` / `audio` / `video` | Media type |
+| `TTSModel` | `QwenOmni` = `0` / `Doubao` = `1` | Voice model of a voice resource |
+
+A normal `describeResource` response is only `Processing` or `Ready`, never `Fail` / `DELETED`.
+
+### createAvatarResource
+
+Creates a **Real-Time Avatar appearance** resource; `imageUrl` is the appearance image URL.
+
+```ts
+createAvatarResource(resourceName: string, imageUrl: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+The following example omits `import` (it needs `createClient` and `ResourceStatus`); `client` / `resMgr` in the following sections reuse the initialization here.
+
+```ts
+const signal = AbortSignal.timeout(5 * 60 * 1000); // 5-minute total timeout
+
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+
+  // Only needed by getResManager (Tencent Cloud API 3.0); not the same credential as secretKey.
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+const resMgr = client.getResManager(); // Throws Code.InvalidRequest synchronously when cloud API keys are missing; no request sent
+
+const created = await resMgr.createAvatarResource(
+  'my-avatar-01', // Pass '' and the server generates it; use created.resourceName to retrieve it
+  'https://example.com/avatar.png',
+  signal,
+);
+console.log(created.status); // Always Processing: asynchronous acceptance, not yet usable
+
+// Creation completes asynchronously: poll until Ready before using it for avatar.resourceName.
+// describeResource throws Code.ResourceNotFound when processing fails or the resource does not exist.
+for (;;) {
+  const info = await resMgr.describeResource(created.resourceName, signal);
+  if (info.status === ResourceStatus.Ready) {
+    // Creation succeeded
+    break;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+}
+```
+
+#### Local Validation
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `resourceName` | `string` | Yes (empty string allowed) | `''` is allowed: the server generates a 16-character base36 random string; a non-empty value must match `[A-Za-z0-9_-]{1,64}` |
+| `imageUrl` | `string` | Yes | Must be `http(s)://`, ≤ 2048 characters, port 80/443, and must not be a private/loopback/reserved IP literal (SSRF protection; domain resolution and public reachability are validated by the server) |
+| `signal` | `AbortSignal` | No | Controls this request |
+
+### createVoiceResource
+
+Creates a **voice / voiceprint** resource.
+
+```ts
+createVoiceResource(resourceName: string, audioUrl: string, ttsModel: TTSModel, language: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `ttsModel` | `TTSModel` | Yes (zero value allowed) | `TTSModel.QwenOmni` / `TTSModel.Doubao`; other values → `Code.InvalidRequest`, no request sent |
+| `language` | `string` | Yes (empty string allowed) | Language (e.g. `zh` / `en` / `ja` / `ko`), ≤ 16 characters |
+
+```ts
+const created = await resMgr.createVoiceResource(
+  'my-voice-01',
+  'https://example.com/voice.wav',
+  TTSModel.Doubao,
+  'zh',
+);
+
+// Do not pass AiEffectVoiceParams; the server uses the default configuration
+const created2 = await resMgr.createVoiceResource(
+  'my-voice-02',
+  'https://example.com/voice2.wav',
+  TTSModel.QwenOmni,
+  '',
+);
+```
+
+### createFileResource
+
+Creates a **media file** resource.
+
+```ts
+createFileResource(resourceName: string, mediaUrl: string, mediaType: ResourceMediaType, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `mediaType` | `ResourceMediaType` | Yes | One of `image` / `audio` / `video`; invalid or zero value → `Code.InvalidRequest`, no request sent |
+
+```ts
+const created = await resMgr.createFileResource(
+  'my-file-01',
+  'https://example.com/file.mp4',
+  ResourceMediaType.Video,
+);
+```
+
+### describeResource
+
+Queries a single resource by `ResourceName`.
+
+```ts
+describeResource(resourceName: string, signal?: AbortSignal): Promise<Resource>;
+```
+
+#### Parameters and Local Validation
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `resourceName` | `string` | Yes | Non-empty and must match `[A-Za-z0-9_-]{1,64}`; otherwise `Code.InvalidRequest`, no request sent |
+| `signal` | `AbortSignal` | No | Controls this request |
+
+#### Return Value and Failure Conditions
+
+| Condition | Result |
+|---|---|
+| Resource is `Processing` / `Ready` | `Resource` |
+| Resource does not exist, has been deleted, or is in status `Fail` | `AvatarKitError{ code: Code.ResourceNotFound }`; the protocol does not distinguish; for `Fail`, `message` contains a brief failure reason |
+| Other server errors | `AvatarKitError` with `phase` set to `"describeResource"` |
+
+```ts
+import { asAvatarKitError, Code, ResourceStatus } from '@tencent-rtc/avatarkit';
+
+try {
+  const info = await resMgr.describeResource('my-avatar-01');
+  switch (info.status) {
+    case ResourceStatus.Ready:
+      // Can be used in createAvatarSession
+      break;
+    case ResourceStatus.Processing:
+      // Query again later
+      break;
+  }
+} catch (err) {
+  const e = asAvatarKitError(err);
+  if (e?.code === Code.ResourceNotFound) {
+    // Resource does not exist / has been deleted / processing failed and is unavailable
+  }
+  throw err;
+}
+```
+
+### describeResourceList
+
+Queries a paginated list of resources under the current `SdkAppId`.
+
+```ts
+describeResourceList(offset?: number, limit?: number, signal?: AbortSignal): Promise<ResourceListResult>;
+```
+
+#### Parameters and Local Validation
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `offset` | `number` | No (0 allowed) | Non-negative integer, `0`–`5000`; `0` means the first page |
+| `limit` | `number` | No (0 allowed) | Non-negative integer; `0` = server default `20`; if non-zero it must be `1`–`100` |
+| `signal` | `AbortSignal` | No | Controls this request |
+
+#### Return Value and Response Semantics
+
+| Field | Description |
+|---|---|
+| `total` | Total number of resources under this `SdkAppId`; **excludes `DELETED`**, includes `Processing` / `Ready` / `Fail` |
+| `items` | Resources on the current page (protocol `AiEffectItems`), sorted by creation time descending, with no more than `limit` items |
+
+```ts
+const list = await resMgr.describeResourceList(0, 20);
+
+// Passing 0 for limit means using the server default of 20
+const list2 = await resMgr.describeResourceList(0, 0);
+```
+
+### deleteResource
+
+Deletes a resource by `ResourceName`; **idempotent** (maps to `DeleteAiEffectResource`).
+
+```ts
+deleteResource(resourceName: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+#### Parameters and Local Validation
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `resourceName` | `string` | Yes | Non-empty and must match `[A-Za-z0-9_-]{1,64}`; otherwise `Code.InvalidRequest`, no request sent |
+| `signal` | `AbortSignal` | No | Controls this request |
+
+#### Return Value and Failure Conditions
+
+| Condition | Result |
+|---|---|
+| Deletion succeeded, or an already-deleted resource was deleted again | `ResourceResult` with `status` equal to `ResourceStatus.Deleted` |
+| The resource was never created under this `SdkAppId` | `AvatarKitError{ code: Code.ResourceNotFound }` |
+| Other server errors | `AvatarKitError` with `phase` set to `"deleteResource"` |
+
+```ts
+const del = await resMgr.deleteResource('my-avatar-01');
+console.log(del.status); // DELETED
+```
+
+---
+
 ## Error Handling
 
 ### AvatarKitError
@@ -955,12 +1301,12 @@ class AvatarKitError extends Error {
 | Field | Type | Description |
 | ------------- | ----------------- | --------------------------------------------------------------------------------- |
 | `code` | `Code \| string` | Protocol error code, or an SDK-defined code with the `sdk*` prefix; unknown server codes are returned as the raw string |
-| `phase` | `string` | Failure phase: `create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive` |
+| `phase` | `string` | Failure phase: `create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive`; for `ResManager`: `createAvatarResource` / `createVoiceResource` / `createFileResource` / `describeResource` / `describeResourceList` / `deleteResource` |
 | `summary` | `string` | Error summary |
 | `message` | `string` | Full formatted description (computed from current fields on each read), e.g. `avatarkit init: InitTimeout: ... task=xxx` |
 | `detail` | `string` | Server supplementary information (redacted) |
 | `retry` | `Disposition` | Suggested handling; see [Disposition](#disposition) |
-| `httpStatus` | `number` | Set only for HTTP creation / handshake errors |
+| `httpStatus` | `number` | Set only for HTTP creation / handshake / cloud API 3.0 request errors |
 | `closeCode` | `number` | Set only for connection errors |
 | `closeReason` | `string` | Set only for connection errors |
 | `taskId` | `string` | Related task ID |
@@ -1016,6 +1362,10 @@ if (e) {
 | `Code.UpstreamUnavailable` | `UpstreamUnavailable` | Upstream unavailable (init ack only) |
 | `Code.Superseded` | `Superseded` | Superseded by a new connection (currently not sent by the server; retained) |
 | `Code.InvalidRequest` | `sdkInvalidRequest` | Local parameter validation failed, no request sent |
+
+> In the `ResManager` scenario, `Code.ResourceNotFound` likewise means "the resource does not exist, has been deleted, or processing failed and it is unusable"; the protocol does not distinguish the three.
+
+**Tencent Cloud API 3.0 authentication errors** (which `ResManager` may return): e.g. `AuthFailure.SignatureFailure`, `AuthFailure.SignatureExpire`, `AuthFailure.SecretIdNotFound`, `AuthFailure.UnauthorizedOperation`. The SDK **does not rewrite** `AvatarKitError.code`; the full string is preserved and `retry` is always `Disposition.Fatal`. Troubleshooting: check whether `tencentCloudSecretId` / `tencentCloudSecretKey` are paired, whether `X-TC-Version` / `X-TC-Region` are correct, and whether the server clock deviation exceeds 5 minutes. These codes have no corresponding `Code` member; compare `e.code` with the string.
 
 **SDK-defined codes** (`sdk` prefix, determined locally):
 
@@ -1103,18 +1453,20 @@ const StatusFailed: Status;     // 'failed'
 Describes `ClientOptions` in redacted form, for log output.
 
 ```ts
-function describeClientOptions(o: ClientOptions): string; // Always returns 'ClientOptions{[redacted]}'
+function describeClientOptions(o: ClientOptions): string;
 ```
+
+Returns a string such as `ClientOptions{region=cn sdkAppId=1400000000 secretKey=[redacted] ...}`: `secretKey` and `tencentCloudSecretKey` are replaced entirely with `[redacted]`, while the other fields are printed in plain text to help diagnose configuration problems. `tencentCloudSecretId` is not a secret, but it appears only as `set` / `unset`, without its value.
 
 ### Export List
 
 | Category | Exports |
 | -- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Classes | `Client`, `Session`, `AvatarKitError` |
+| Classes | `Client`, `Session`, `ResManager`, `AvatarKitError` |
 | Functions | `createClient`, `describeClientOptions`, `regionToString`, `stateToString`, `isTerminalState`, `eventTypeToString`, `isAvatarKitError`, `asAvatarKitError`, `dispositionOf` |
-| Enums | `Region`, `Resolution`, `Moderation`, `State`, `EventType`, `Code`, `Disposition` |
+| Enums | `Region`, `Resolution`, `Moderation`, `State`, `EventType`, `Code`, `Disposition`, `ResourceStatus`, `ResourceRequestType`, `ResourceMediaType`, `TTSModel` |
 | Constants | `StatusConnecting`, `StatusOnLive`, `StatusEnding`, `StatusEnded`, `StatusFailed` |
-| Types | `ClientOptions`, `Logger`, `SessionOptions`, `AvatarSpec`, `RtcInfo`, `Event`, `EventHandler`, `LiveInfo`, `HostedRtcInfo`, `Status` |
+| Types | `ClientOptions`, `Logger`, `SessionOptions`, `AvatarSpec`, `RtcInfo`, `Event`, `EventHandler`, `LiveInfo`, `HostedRtcInfo`, `Status`, `Resource`, `ResourceResult`, `ResourceListResult` |
 
 ---
 
@@ -1132,6 +1484,11 @@ function describeClientOptions(o: ClientOptions): string; // Always returns 'Cli
 | `resetPose` wait limit | 10s (SDK adds an extra 2s of headroom) |
 | `close()` wait limits | 10s for `DeleteAck`, then up to another 10s for WebSocket closure or a local terminal state |
 | Single-message write timeout | 3s |
+| `ResourceName` rule | `[A-Za-z0-9_-]{1,64}`; when left empty by the three creation methods, the server generates a 16-character base36 random string; queries / deletions require a non-empty value |
+| Resource media URL length limit | 2048 characters; the URL parameter of the three creation methods; only `http(s)://` with port 80/443 is allowed, and private/loopback/reserved IP literals are rejected (SSRF protection) |
+| Voice language length limit | 16 characters (by code point); `createVoiceResource`'s `language` |
+| `describeResourceList` `limit` default | 20; passing `0` means the field is not sent; non-zero values must be `1`–`100` |
+| `describeResourceList` `offset` limit | 5000; `0` means the first page |
 
 ### Non-Configurable Items
 
@@ -1151,8 +1508,15 @@ The following behaviors run at fixed values chosen by the SDK and **cannot be co
 | Item | Description |
 | --------- | ------------------------------------------------------------------------ |
 | `Client` | Stateless; can be shared across any number of concurrent requests |
+| `ResManager` | No mutable state of its own; methods can be called concurrently without locking; it starts no background timers and caches no results |
 | `Session` | Methods can be called concurrently (multiple Promises in flight); `sendAudio` locks internally and serializes to guarantee frame order |
 | handler | Executes synchronously and serially in the SDK's event queue; **long synchronous computation blocks the entire event loop**, so make time-consuming operations asynchronous |
-| Process exit | All SDK internal timers are `unref()`ed and will not by themselves keep the process alive; however, an active WebSocket connection does keep the process alive, so call `close()` before exiting |
+| Process exit | All SDK internal timers are `unref()`ed and will not by themselves keep the process alive; however, an active WebSocket connection does keep the process alive, so call `close()` before exiting. `ResManager` starts no timers |
+
+### Security Notes
+
+- **Secrets and signatures**: the session control plane uses `secretKey` to sign `UserSig`, and the management plane uses `tencentCloudSecretId` / `tencentCloudSecretKey` to generate TC3 signatures; both `SecretKey`s must be safeguarded. Do not print `ClientOptions` directly (use `describeClientOptions`); `UserSig` / `Authorization` are never written to logs, metrics, or error messages.
+- **Caller authentication**: your backend must complete its own user authentication before calling `createAvatarSession` and verify that the caller is authorized to use the requested identity and resources; the SDK is only responsible for "signing with the key".
+- **Media URLs and SSRF**: the three `ResManager` creation methods locally reject literal private/loopback/reserved IP hosts, but addresses after domain resolution are fetched by the server, so the caller must still check that the source is trustworthy; the same applies to `AvatarSpec.imageUrl`.
 
 

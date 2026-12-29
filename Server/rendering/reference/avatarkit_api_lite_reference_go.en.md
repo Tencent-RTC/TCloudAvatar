@@ -7,11 +7,12 @@
 - [Overview](#overview)
 - [Quick Start](#quick-start)
 - [Client](#client)
-- [Session and Creating a Session](#session-and-creating-a-session)
+- [Creating a Session](#creating-a-session)
 - [Session Methods](#session-methods)
 - [Events](#events)
 - [State Machine](#state-machine)
 - [Result Types](#result-types)
+- [Resource Management (ResManager)](#resource-management-resmanager)
 - [Error Handling](#error-handling)
 - [Configuration Reference](#configuration-reference)
 - [Constraints and Limitations](#constraints-and-limitations)
@@ -48,6 +49,8 @@ Four roles are involved:
 - **Control plane** (your backend ⇄ Avatar backend service): HTTP task creation + long-lived WebSocket connection, wrapped by the AvatarKit SDK.
 - **Media plane** (Avatar backend service → RTC → APP client): Real-Time Avatar audio and video never passes through your backend; the Avatar service pushes it directly to RTC and the APP client subscribes via the RTC SDK.
 - **RTC join details**: For hosted RTC, your backend passes the client's own join credentials from `LiveInfo.RTC`. For bring-your-own RTC, the client joins with its own credentials; `SessionOptions.Rtc` configures the avatar publisher, not the client's identity.
+- **Management plane** (your backend ⇄ Tencent Cloud API 3.0): `Client.GetResManager()` returns `ResManager`, which provides creation, query, and deletion of resource-library resources (Real-Time Avatar appearances / voices / media files); see [Resource Management (ResManager)](#resource-management-resmanager). This facade uses different authentication and a different domain from session creation, and requires an extra set of Tencent Cloud API keys.
+- **Resource references**: `AvatarSpec.ResourceName` is an avatar resource name in the resource library; create it with `ResManager.CreateAvatarResource`, query it until `Ready`, then pass it in.
 
 #### Sequence Diagram
 
@@ -168,7 +171,7 @@ This command generates `go.work`, which is for local development only and should
 | Item | Description |
 | ----- | ------------------------------------- |
 | Go version | 1.23 or later |
-| Third-party runtime dependencies | `github.com/gorilla/websocket`, `github.com/tencentyun/tls-sig-api-v2-golang` |
+| Third-party runtime dependencies | `github.com/gorilla/websocket`, `github.com/tencentyun/tls-sig-api-v2-golang` (`ResManager`'s `TC3-HMAC-SHA256` signing uses only the standard library, with no official Tencent Cloud SDK) |
 | cgo | Not required |
 | Audio encoding | Not provided. The SDK accepts raw PCM bytes only |
 
@@ -176,7 +179,7 @@ This command generates `go.work`, which is for local development only and should
 
 ## Quick Start
 
-Set `TRTC_SDK_SECRET_KEY` before running this hosted RTC example. It sends a silent PCM frame to demonstrate `SendAudio` and does not deliver RTC credentials. In a backend, authenticate the caller and authorize the requested identity and resources before creating the session; if `ImageUrl` comes from user input, validate that it originates from a trusted source to avoid SSRF (e.g. requests to internal network addresses). This example omits the optional `SessionOptions.UserID` and uses the SDK default.
+Set `TRTC_SDK_SECRET_KEY` before running this hosted RTC example. It sends a silent PCM frame to demonstrate `SendAudio` and does not deliver RTC credentials. In a backend, authenticate the caller and authorize the requested identity and resources before creating the session; if `ImageUrl` comes from user input, validate that it originates from a trusted source to avoid SSRF (e.g. requests to internal network addresses). This example omits the optional `SessionOptions.UserID` and uses the SDK default. `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` in the example are needed only when `ResManager` is also used; leaving them unset does not affect this example.
 
 ```go
 package main
@@ -197,6 +200,11 @@ func main() {
 		Region:    avatarkit.RegionCN,
 		SDKAppID:  1400000000,
 		SecretKey: os.Getenv("TRTC_SDK_SECRET_KEY"),
+
+		// The following two fields are obtained from the Tencent Cloud console and are only used by ResManager (Tencent Cloud API 3.0).
+		// Both can be omitted when GetResManager is not called.
+		TencentCloudSecretID:  os.Getenv("TENCENTCLOUD_SECRET_ID"),
+		TencentCloudSecretKey: os.Getenv("TENCENTCLOUD_SECRET_KEY"),
 	})
 	if err != nil {
 		log.Printf("ERROR: new client failed: %v", err)
@@ -245,7 +253,7 @@ func main() {
 
 ## Client
 
-`Client` is an application-level facade: **stateless, concurrency-safe, and reusable over the long term**. One `Client` corresponds to one TRTC application (one `SDKAppID` + one secret key).
+`Client` is an application-level facade: **stateless, concurrency-safe, and reusable over the long term**. One `Client` corresponds to one TRTC application (one `SDKAppID` + one secret key); if you use `ResManager`, configure a separate set of Tencent Cloud API keys as well.
 
 ### NewClient
 
@@ -291,7 +299,7 @@ if err != nil {
 
 ### ClientOptions
 
-The parameter of `NewClient`, passed by value. **Except for `SDKAppID` and `SecretKey`, the zero value of every field means "use the default"**.
+The parameter of `NewClient`, passed by value. **Except for `SDKAppID` and `SecretKey`, the zero value of every field means "use the default"**; the zero value of `TencentCloudSecretID` / `TencentCloudSecretKey` means "the Tencent Cloud API 3.0 management plane is not enabled".
 
 ```go
 type ClientOptions struct {
@@ -301,6 +309,12 @@ type ClientOptions struct {
 	UserSigExpire          time.Duration
 	RequestTimeout         time.Duration
 	HTTPClient             *http.Client
+
+	// The following two fields are only used by ResManager (Tencent Cloud API 3.0).
+	// They can be omitted when GetResManager is not called.
+	TencentCloudSecretID  string
+	TencentCloudSecretKey string
+
 	CreateRetryMaxAttempts int
 	CreateRetryBackoff     []time.Duration
 	Logger                 *slog.Logger
@@ -315,11 +329,13 @@ type ClientOptions struct {
 | `UserSigExpire` | `time.Duration` | No | Signature validity period. Defaults to `24h`, upper limit `30d`; exceeding the limit returns an error |
 | `RequestTimeout` | `time.Duration` | No | Timeout for a single HTTP request. Defaults to `15s` |
 | `HTTPClient` | `*http.Client` | No | Overrides the internally constructed HTTP client. By default the SDK constructs one internally and reuses connections |
+| `TencentCloudSecretID` | `string` | Conditionally required | Tencent Cloud API key `SecretId`, used as the `Credential` in `TC3-HMAC-SHA256` signing. **Required when using `ResManager`**; not validated by `NewClient` |
+| `TencentCloudSecretKey` | `string` | Conditionally required | Tencent Cloud API key `SecretKey`, the TC3 signing key. **It is not the same credential as `SecretKey` and cannot replace it**; required when using `ResManager`; not validated by `NewClient` |
 | `CreateRetryMaxAttempts` | `int` | No | Total number of attempts in the HTTP creation phase of `CreateAvatarSession`. Zero or `1` means no retry |
 | `CreateRetryBackoff` | `[]time.Duration` | No | List of wait durations before each retry; the last value is reused once the list is exhausted |
 | `Logger` | `*slog.Logger` | No | Structured logger. Defaults to `slog.Default()` |
 
-**`ClientOptions` itself is redacted**: it implements `String()` and `GoString()`, so `%v` / `%+v` / `%s` / `%#v` and `slog` output only `ClientOptions{[redacted]}` and never leak `SecretKey`. This is only a fallback, though — do not deliberately pass the secret key to the logger.
+**`ClientOptions` itself is redacted**: it implements `String()` and `GoString()`, so `%v` / `%+v` / `%s` / `%#v` and `slog` output only `ClientOptions{[redacted]}` and never leak `SecretKey` or `TencentCloudSecretKey`. This is only a fallback, though — do not deliberately pass the secret key to the logger.
 
 #### Region
 
@@ -344,6 +360,8 @@ avatarkit.ClientOptions{Region: avatarkit.RegionOverseas, /* ... */}
 Obtained from the TRTC console at "Application Management → Application Information → Application Overview → SDK Secret Key".
 
 > **This is the only secret in the entire SDK that you need to safeguard**. The key is used to sign `UserSig` (HTTP and WebSocket authentication) and the room-entry `Token` in bring-your-own RTC scenarios. Internally the SDK holds it in an unexported type, and `%v` / `%+v` / `%s` / `%#v` always print `[redacted]`; it is never written to logs, metrics, or error messages.
+>
+> If you also use `ResManager`, you must **separately** configure the Tencent Cloud API keys `TencentCloudSecretID` / `TencentCloudSecretKey`; see below. The two credential sets cannot replace each other.
 
 #### UserSigExpire
 
@@ -355,7 +373,29 @@ avatarkit.ClientOptions{UserSigExpire: 2 * time.Hour, /* ... */}
 
 #### HTTPClient
 
-Can be used to inject a custom Transport, a proxy, or test-environment domain rewriting.
+Can be used to inject a custom Transport, a proxy, or test-environment domain rewriting. **Session creation and `ResManager` share this HTTP client and `RequestTimeout`**, but use different request domains.
+
+#### TencentCloudSecretID / TencentCloudSecretKey
+
+**Needed only when using `ResManager`**. `ResManager` calls the Tencent Cloud API 3.0; `TencentCloudSecretID` / `TencentCloudSecretKey` are the cloud API keys used for `TC3-HMAC-SHA256` signing. **The request body does not need the caller's account ID `AppId`**; account ownership is verified by the signing credential and the server, and `SdkAppId` is filled in automatically from `SDKAppID`.
+
+```go
+client, err := avatarkit.NewClient(avatarkit.ClientOptions{
+	SDKAppID:              1400000000,
+	SecretKey:             os.Getenv("TRTC_SDK_SECRET_KEY"),
+	TencentCloudSecretID:  os.Getenv("TENCENTCLOUD_SECRET_ID"),
+	TencentCloudSecretKey: os.Getenv("TENCENTCLOUD_SECRET_KEY"),
+})
+```
+
+| Item | Description |
+|---|---|
+| `NewClient` validation | **Does not validate** these two fields; the zero value is legal (no configuration needed when only `CreateAvatarSession` is used) |
+| `GetResManager` validation | Both must be present (`TencentCloudSecretID != ""`, `TencentCloudSecretKey != ""`); if either is missing, `*Error{Code: CodeInvalidRequest}` is returned and no request is sent |
+| Relationship with `Region` | The domain is fixed at `https://trtc.tencentcloudapi.com/`; `X-TC-Region` varies with `Region`: `RegionCN` (default) uses `ap-shanghai`, `RegionOverseas` uses `ap-singapore` |
+| Redaction | `TencentCloudSecretKey` is redacted just like `SecretKey`; `TencentCloudSecretID` is not a secret but is not actively printed in logs either |
+
+> **Server clock**: a deviation of more than 5 minutes between `X-TC-Timestamp` and the server time results in `AuthFailure.SignatureExpire`.
 
 #### CreateRetryMaxAttempts / CreateRetryBackoff
 
@@ -377,9 +417,35 @@ client, err := avatarkit.NewClient(avatarkit.ClientOptions{
 
 Passing `nil` (the zero value) falls back to `slog.Default()`. The SDK guarantees that secret keys, `UserSig`, session tickets, and full connection URLs do not appear in logs.
 
+### GetResManager
+
+Obtains the **resource management** facade. At the same level as `CreateAvatarSession`, stateless, reusable over the long term, and concurrency-safe; it starts no background goroutines and caches no results.
+
+```go
+func (c *Client) GetResManager() (*ResManager, error)
+```
+
+On failure it returns `*Error{Code: CodeInvalidRequest}` (either `TencentCloudSecretID` or `TencentCloudSecretKey` is missing) and no request is sent. See [Resource Management (ResManager)](#resource-management-resmanager).
+
+```go
+client, err := avatarkit.NewClient(avatarkit.ClientOptions{
+	SDKAppID:              1400000000,
+	SecretKey:             os.Getenv("TRTC_SDK_SECRET_KEY"),
+	TencentCloudSecretID:  os.Getenv("TENCENTCLOUD_SECRET_ID"),
+	TencentCloudSecretKey: os.Getenv("TENCENTCLOUD_SECRET_KEY"),
+})
+if err != nil {
+	return err
+}
+resMgr, err := client.GetResManager()
+if err != nil {
+	return err
+}
+```
+
 ---
 
-## Session and Creating a Session
+## Creating a Session
 
 ### CreateAvatarSession
 
@@ -419,7 +485,7 @@ func (c *Client) CreateAvatarSession(ctx context.Context, opts SessionOptions) (
 | Condition | Result |
 | ------------------------------------------------- | ------------------------------------------------------ |
 | `Avatar.Persona` is empty | `*Error{Code: CodeMissingParameter, Phase: "create"}` |
-| Both or neither of `Avatar.ResourceId` and `Avatar.ImageUrl` are provided | `*Error{Code: CodeInvalidRequest}`; no request sent |
+| Both or neither of `Avatar.ResourceName` and `Avatar.ImageUrl` are provided | `*Error{Code: CodeInvalidRequest}`; no request sent |
 | `Resolution` is not `""` / `720p` / `1080p` / `2k` | `*Error{Code: CodeInvalidRequest}`; no request sent |
 | `Rtc` is non-nil but `RoomId` or `UserId` is empty | `*Error{Code: CodeInvalidRequest}`; no request sent |
 | Server returns a business error (HTTP is still 200) | `*Error` whose `Code` is the server error code |
@@ -429,7 +495,7 @@ func (c *Client) CreateAvatarSession(ctx context.Context, opts SessionOptions) (
 ```go
 session, err := client.CreateAvatarSession(ctx, avatarkit.SessionOptions{
 	UserID:     "user_001",
-	Avatar:     avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceId: "res_001"},
+	Avatar:     avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceName: "my-avatar-01"},
 	Resolution: avatarkit.Resolution720P,
 	Moderation: avatarkit.ModerationStrict,
 })
@@ -453,25 +519,34 @@ The appearance and persona of the Real-Time Avatar.
 
 ```go
 type AvatarSpec struct {
-	Persona    string
-	ResourceId string
-	ImageUrl   string
+	Persona      string
+	ResourceName string
+	ImageUrl     string
 }
 ```
 
 | Field | Type | Required | Description |
 | ------------ | -------- | ---- | -------------------------------- |
 | `Persona` | `string` | Yes | Persona prompt, non-empty; a 5000-character limit is recommended |
-| `ResourceId` | `string` | Conditionally required | Public appearance resource ID. **Choose exactly one** of this and `ImageUrl` |
-| `ImageUrl` | `string` | Conditionally required | Custom appearance image URL. **Choose exactly one** of this and `ResourceId` |
+| `ResourceName` | `string` | Conditionally required | Avatar resource name in the resource library; only avatar-type resources are supported. **Choose exactly one** of this and `ImageUrl` |
+| `ImageUrl` | `string` | Conditionally required | Custom appearance image URL. **Choose exactly one** of this and `ResourceName` |
 
 ```go
-// Use a public appearance
-avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceId: "res_001"}
+// Use a resource-library appearance
+avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceName: "my-avatar-01"}
 
 // Use a custom image
 avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ImageUrl: "https://example.com/avatar.png"}
 ```
+
+> `ResourceName` can be created with [ResManager](#resource-management-resmanager)'s `CreateAvatarResource`; query it until `Ready`, then pass its `ResourceName` here. The SDK only performs the local "choose exactly one of `ImageUrl`" validation and does not validate the resource name format or status; the server passes through the error codes below (`Phase` is `"create"`):
+>
+> | Case | Server `Code` |
+> | --- | --- |
+> | Invalid resource name format or mismatched resource type | `CodeInvalidParameter` |
+> | Resource does not exist | `CodeResourceNotFound` |
+> | Resource is not `Ready` | `FailedOperation` (no corresponding `Code` constant; compare `e.Code` with the string) |
+> | Resource ownership mismatch (a private resource does not belong to the current application and user, or a public resource does not belong to the current application) | `CodeOperationDenied` |
 
 ---
 
@@ -551,7 +626,7 @@ The SDK fills in `AppId` and signs `Token` for the avatar publisher. This token 
 ```go
 session, err := client.CreateAvatarSession(ctx, avatarkit.SessionOptions{
 	UserID: "user_001",
-	Avatar: avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceId: "res_001"},
+	Avatar: avatarkit.AvatarSpec{Persona: "You are a Real-Time Avatar assistant", ResourceName: "my-avatar-01"},
 	Rtc: &avatarkit.RtcInfo{
 		RoomId: "room_8888",
 		UserId: "avatar_stream",
@@ -996,6 +1071,283 @@ type HostedRtcInfo struct {
 
 ---
 
+## Resource Management (ResManager)
+
+`ResManager` provides creation, query, and deletion of resources in the resource library. Creation is handled asynchronously; poll `DescribeResource` until the status becomes `Ready`.
+
+### Resource Enums and Resource
+
+```go
+type ResourceStatus string
+
+const (
+	ResourceStatusProcessing ResourceStatus = "Processing" // Processing
+	ResourceStatusReady      ResourceStatus = "Ready"      // Available
+	ResourceStatusFail       ResourceStatus = "Fail"       // Processing failed, unavailable
+	ResourceStatusDeleted    ResourceStatus = "DELETED"    // Deleted
+)
+
+type ResourceRequestType string
+
+const (
+	ResourceRequestTypeVoice  ResourceRequestType = "voice"  // Voice; MediaType can only be audio
+	ResourceRequestTypeAvatar ResourceRequestType = "avatar" // Real-Time Avatar appearance; MediaType can only be image
+	ResourceRequestTypeFile   ResourceRequestType = "file"   // Media file; image/audio/video all allowed
+)
+
+type ResourceMediaType string
+
+const (
+	ResourceTypeImage ResourceMediaType = "image"
+	ResourceTypeAudio ResourceMediaType = "audio"
+	ResourceTypeVideo ResourceMediaType = "video"
+)
+
+type Resource struct {
+	ResourceName string
+	RequestType  ResourceRequestType
+	MediaType    ResourceMediaType
+	Status       ResourceStatus
+}
+```
+
+| Type | Values | Description |
+|---|---|---|
+| `ResourceStatus` | `Processing` / `Ready` / `Fail` / `DELETED` | Resource status verbatim, **case-sensitive**, not to be confused with `State` (session state) |
+| `ResourceRequestType` | `voice` / `avatar` / `file` | Resource type |
+| `ResourceMediaType` | `image` / `audio` / `video` | Media type |
+
+### CreateAvatarResource
+
+Creates a **Real-Time Avatar appearance** resource; `imageURL` is the appearance image URL.
+
+```go
+func (m *ResManager) CreateAvatarResource(ctx context.Context, resourceName, imageURL string) (*ResourceResult, error)
+```
+
+Example code:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+defer cancel()
+
+client, err := avatarkit.NewClient(avatarkit.ClientOptions{
+	SDKAppID:  1400000000,
+	SecretKey: os.Getenv("TRTC_SDK_SECRET_KEY"),
+
+	// Only needed by ResManager (Tencent Cloud API 3.0); not the same credential as SecretKey.
+	TencentCloudSecretID:  os.Getenv("TENCENTCLOUD_SECRET_ID"),
+	TencentCloudSecretKey: os.Getenv("TENCENTCLOUD_SECRET_KEY"),
+})
+if err != nil {
+	return err
+}
+resMgr, err := client.GetResManager() // Returns CodeInvalidRequest when cloud API keys are missing; no request sent
+if err != nil {
+	return err
+}
+
+created, err := resMgr.CreateAvatarResource(
+	ctx,
+	"my-avatar-01", // Pass "" and the server generates it; use created.ResourceName to retrieve it
+	"https://example.com/avatar.png",
+)
+if err != nil {
+	return err
+}
+_ = created.Status // Always Processing: asynchronous acceptance, not yet usable
+
+// Creation completes asynchronously: poll until Ready before using it for AvatarSpec.ResourceName.
+// DescribeResource returns CodeResourceNotFound when processing fails or the resource does not exist.
+for {
+	info, err := resMgr.DescribeResource(ctx, created.ResourceName)
+	if err != nil {
+		return err
+	}
+	if info.Status == avatarkit.ResourceStatusReady {
+		// Creation succeeded
+		break
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(2 * time.Second):
+	}
+}
+```
+
+> `resourceName` may be `""`: the server generates a 16-character base36 random string; a non-empty value must match `[A-Za-z0-9_-]{1,64}`. `imageURL` must be `http(s)://`, ≤ 2048 characters, port 80/443 only, and must not be a private/loopback/reserved IP literal (SSRF protection; domain resolution and public reachability are validated by the server). Once creation succeeds and the resource is queried as `Ready`, `ResourceName` can be passed directly to `AvatarSpec.ResourceName`.
+
+### CreateVoiceResource
+
+Creates a **voice / voiceprint** resource.
+
+```go
+func (m *ResManager) CreateVoiceResource(ctx context.Context, resourceName, audioURL string, ttsModel TTSModel, language string) (*ResourceResult, error)
+```
+
+```go
+type TTSModel int
+
+const (
+	TTSModelQwenOmni TTSModel = 0 // qwen_omni
+	TTSModelDoubao   TTSModel = 1 // doubao
+)
+```
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `ttsModel` | `TTSModel` | Yes (zero value allowed) | `0` = `TTSModelQwenOmni` / `1` = `TTSModelDoubao` |
+| `language` | `string` | Yes (empty string allowed) | Language (e.g. `zh` / `en` / `ja` / `ko`), ≤ 16 characters |
+
+```go
+created, err := resMgr.CreateVoiceResource(
+	ctx,
+	"my-voice-01",
+	"https://example.com/voice.wav",
+	avatarkit.TTSModelDoubao,
+	"zh",
+)
+
+// Do not pass AiEffectVoiceParams; the server uses the default configuration
+created, err = resMgr.CreateVoiceResource(
+	ctx,
+	"my-voice-02",
+	"https://example.com/voice2.wav",
+	avatarkit.TTSModelQwenOmni,
+	"",
+)
+```
+
+### CreateFileResource
+
+Creates a **media file** resource, which can be used for subsequent capabilities such as transitions and reference images.
+
+```go
+func (m *ResManager) CreateFileResource(ctx context.Context, resourceName, mediaURL string, mediaType ResourceMediaType) (*ResourceResult, error)
+```
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `mediaType` | `ResourceMediaType` | Yes | One of `image` / `audio` / `video`; invalid or zero value → `CodeInvalidRequest`, no request sent |
+
+```go
+created, err := resMgr.CreateFileResource(
+	ctx,
+	"my-file-01",
+	"https://example.com/file.mp4",
+	avatarkit.ResourceTypeVideo,
+)
+```
+
+### DescribeResource
+
+Queries a single resource by `ResourceName`.
+
+```go
+func (m *ResManager) DescribeResource(ctx context.Context, resourceName string) (*Resource, error)
+```
+
+#### Parameters and Local Validation
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ctx` | `context.Context` | Yes | Controls this request |
+| `resourceName` | `string` | Yes | Non-empty and must match `[A-Za-z0-9_-]{1,64}`; otherwise `CodeInvalidRequest`, no request sent |
+
+#### Return Value and Failure Conditions
+
+| Condition | Result |
+|---|---|
+| Resource is `Processing` / `Ready` | `*Resource` |
+| Resource does not exist, has been deleted, or is in status `Fail` | `*Error{Code: CodeResourceNotFound}`; the protocol does not distinguish; for `Fail`, `Message` contains a brief failure reason |
+| Other server errors | `*Error` with `Phase` set to `"describeResource"` |
+
+```go
+info, err := resMgr.DescribeResource(ctx, "my-avatar-01")
+if err != nil {
+	var e *avatarkit.Error
+	if errors.As(err, &e) && e.Code == avatarkit.CodeResourceNotFound {
+		// Resource does not exist / has been deleted / processing failed and is unavailable
+	}
+	return err
+}
+switch info.Status {
+case avatarkit.ResourceStatusReady:
+	// Can be used in CreateAvatarSession, etc.
+case avatarkit.ResourceStatusProcessing:
+	// Query again later
+}
+```
+
+### DescribeResourceList
+
+Queries a paginated list of resources under the current `SdkAppId`.
+
+```go
+func (m *ResManager) DescribeResourceList(ctx context.Context, offset, limit uint32) (*ResourceListResult, error)
+
+type ResourceListResult struct {
+	Total uint32
+	Items []Resource
+}
+```
+
+#### Parameters and Local Validation
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `ctx` | `context.Context` | Yes | Controls this request |
+| `offset` | `uint32` | Yes (0 allowed) | `0`–`5000`, `0` means the first page |
+| `limit` | `uint32` | Yes (0 allowed) | `0` = server default `20`; if non-zero it must be `1`–`100` |
+
+#### Return Value and Response Semantics
+
+| Field | Description |
+|---|---|
+| `Total` | Total number of resources under this `SdkAppId`; **excludes `DELETED`**, includes `Processing` / `Ready` / `Fail` |
+| `Items` | Resources on the current page, sorted by creation time descending, with no more than `limit` items |
+
+```go
+list, err := resMgr.DescribeResourceList(ctx, 0, 20)
+
+// Passing 0 for limit means using the server default of 20
+list, err = resMgr.DescribeResourceList(ctx, 0, 0)
+```
+
+### DeleteResource
+
+Deletes a resource by `ResourceName`; **idempotent**.
+
+```go
+func (m *ResManager) DeleteResource(ctx context.Context, resourceName string) (*ResourceResult, error)
+```
+
+#### Parameters and Local Validation
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ctx` | `context.Context` | Yes | Controls this request |
+| `resourceName` | `string` | Yes | Non-empty and must match `[A-Za-z0-9_-]{1,64}`; otherwise `CodeInvalidRequest`, no request sent |
+
+#### Return Value and Failure Conditions
+
+| Condition | Result |
+|---|---|
+| Deletion succeeded, or an already-deleted resource was deleted again | `*ResourceResult` with `Status` equal to `ResourceStatusDeleted` |
+| The resource was never created under this `SdkAppId` | `*Error{Code: CodeResourceNotFound}` |
+| Other server errors | `*Error` with `Phase` set to `"deleteResource"` |
+
+```go
+del, err := resMgr.DeleteResource(ctx, "my-avatar-01")
+if err != nil {
+	return err
+}
+_ = del.Status // DELETED
+```
+
+---
+
 ## Error Handling
 
 ### Error
@@ -1021,7 +1373,7 @@ type Error struct {
 | Field | Type | Description |
 |---|---|---|
 | `Code` | `Code` | Protocol error code, or an SDK-defined code with the `sdk*` prefix |
-| `Phase` | `string` | Failure phase: `create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive` |
+| `Phase` | `string` | Failure phase: `create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive`; for `ResManager`: `createAvatarResource` / `createVoiceResource` / `createFileResource` / `describeResource` / `describeResourceList` / `deleteResource` |
 | `Message` | `string` | Error summary |
 | `Detail` | `string` | Server supplementary information (redacted) |
 | `Retry` | `Disposition` | Suggested handling; see [Disposition](#disposition) |
@@ -1083,6 +1435,10 @@ type Code string
 | `CodeUpstreamUnavailable` | `UpstreamUnavailable` | Upstream unavailable (init ack only) |
 | `CodeSuperseded` | `Superseded` | Superseded by a new connection (currently not sent by the server; retained) |
 | `CodeInvalidRequest` | `sdkInvalidRequest` | Local parameter validation failed; no request sent |
+
+> In the `ResManager` scenario, `CodeResourceNotFound` likewise means "the resource does not exist, has been deleted, or processing failed and it is unusable"; the protocol does not distinguish the three.
+
+**Tencent Cloud API 3.0 authentication errors** (which `ResManager` may return): e.g. `AuthFailure.SignatureFailure`, `AuthFailure.SignatureExpire`, `AuthFailure.SecretIdNotFound`, `AuthFailure.UnauthorizedOperation`. The SDK **does not rewrite** `Error.Code`; the full string is preserved and `Retry` is always `DispFatal`. Troubleshooting: check whether `TencentCloudSecretID` / `TencentCloudSecretKey` are paired, whether `X-TC-Version` / `X-TC-Region` are correct, and whether the server clock deviation exceeds 5 minutes. These codes have no corresponding `Code` constant; compare `e.Code` with the string.
 
 **SDK-defined codes** (`sdk` prefix, determined locally, so the responsible party is obvious at a glance):
 
@@ -1164,6 +1520,11 @@ const (
 | Control command wait limit | 15s | `Action` / `Interrupt` |
 | `Close` wait limits | 10s per phase | First wait for `DeleteAck`; after acceptance, wait separately for WebSocket closure or a local terminal state |
 | Single-message write timeout | 3s | Hard protocol constraint |
+| `ResourceName` rule | `[A-Za-z0-9_-]{1,64}` | `ResManager` creation methods: when left empty, the server generates a 16-character base36 random string |
+| Resource media URL length limit | 2048 characters | URL parameters of `CreateAvatarResource` / `CreateVoiceResource` / `CreateFileResource`; only `http(s)://` with port 80/443 is allowed, and private/loopback/reserved IP literals are rejected (SSRF protection) |
+| Voice language length limit | 16 characters | `CreateVoiceResource`'s `language` |
+| `DescribeResourceList` `limit` default | 20 | Passing `0` means the field is not sent; non-zero values must be `1`–`100` |
+| `DescribeResourceList` `offset` limit | 5000 | `0` means the first page |
 
 ### Non-Configurable Items
 
@@ -1187,6 +1548,7 @@ The following behaviors run at fixed values chosen by the SDK and **cannot be co
 | Resource | Description |
 |---|---|
 | `Client` | Stateless; can be called concurrently from multiple goroutines |
+| `ResManager` | No mutable state of its own; methods can be called concurrently without locking; it starts no background goroutines and caches no results |
 | `Session` | Methods can be called concurrently; `SendAudio` backpressure semantics still hold under concurrency |
 | `On` registration | Can run concurrently with event delivery; registering everything before `Start` is recommended |
 | Handler execution | Serial on a single goroutine; multiple handlers do not run concurrently |

@@ -11,6 +11,7 @@
 - [Session 方法](#session-方法)
 - [事件与状态](#事件与状态)
 - [结果类型](#结果类型)
+- [资源管理（ResManager）](#资源管理resmanager)
 - [错误处理](#错误处理)
 - [其他导出](#其他导出)
 - [约束与限制](#约束与限制)
@@ -47,6 +48,8 @@ SDK 对应提供两步显式调用：
 - **控制面**（业务后端 ⇄ Avatar 后端服务）：HTTP 创建任务 + WebSocket 长连接，由 AvatarKit SDK 封装。
 - **媒体面**（Avatar 后端服务 → RTC → APP 客户端）：实时虚拟人音视频不经过业务后端，由 Avatar 服务直接推到 RTC，APP 客户端通过 RTC SDK 订阅。
 - **进房信息**：托管 RTC 下，业务后端将 `liveInfo.rtc` 中的客户端进房凭证交给 APP。自有 RTC 下，APP 使用自己的凭证进房；`SessionOptions.rtc` 配置的是虚拟人发布端，不是 APP 的身份。
+- **管理面**（业务后端 ⇄ 腾讯云 API 3.0）：`client.getResManager()` 返回 `ResManager`，提供资源库资源（实时虚拟人形象 / 音色 / 媒体文件）的创建、查询与删除，见 [资源管理（ResManager）](#资源管理resmanager)。该门面与创建会话走不同的鉴权与域名，需额外配置一组腾讯云 API 密钥。
+- **资源引用**：`AvatarSpec.resourceName` 是资源库中的数字人资源名；可用 `ResManager` 的 `createAvatarResource` 创建、查询到 `Ready` 后传入。
 
 #### 时序图
 
@@ -122,10 +125,13 @@ npm install @tencent-rtc/avatarkit
 
 ```ts
 // TypeScript / ESM 风格
-import { createClient, Region, EventType, State, AvatarKitError, Code } from '@tencent-rtc/avatarkit';
+import {
+  createClient, Region, EventType, State, AvatarKitError, Code,
+  ResourceStatus, ResourceMediaType, TTSModel,
+} from '@tencent-rtc/avatarkit';
 
 // CommonJS
-const { createClient, Region, EventType, State } = require('@tencent-rtc/avatarkit');
+const { createClient, Region, EventType, State, ResourceStatus } = require('@tencent-rtc/avatarkit');
 ```
 
 产物为 CommonJS（`dist/index.js`），并附带类型声明（`dist/index.d.ts`），TypeScript 项目无需额外安装类型包。
@@ -135,7 +141,7 @@ const { createClient, Region, EventType, State } = require('@tencent-rtc/avatark
 | 项       | 说明                                                  |
 | ------- | --------------------------------------------------- |
 | Node.js | 18.0.0 及以上（依赖原生 `AbortController` / `AbortSignal`）   |
-| 运行期依赖   | `ws`（WebSocket）、`tls-sig-api-v2`（腾讯云官方 UserSig 签发实现） |
+| 运行期依赖   | `ws`（WebSocket）、`tls-sig-api-v2`（腾讯云官方 UserSig 签发实现）；`ResManager` 的 `TC3-HMAC-SHA256` 签名只用 Node 内置 `crypto` / `https`，不引入腾讯云官方 SDK |
 | 原生模块    | 不需要                                                 |
 | 音频编码    | 不提供。SDK 只接受原始 PCM 字节（`Uint8Array` / `Buffer`）       |
 
@@ -143,9 +149,9 @@ const { createClient, Region, EventType, State } = require('@tencent-rtc/avatark
 
 | 约定    | 说明                                                                   |
 | ----- | -------------------------------------------------------------------- |
-| 异步    | 除 `createClient` 与 `on` 外，所有方法均返回 `Promise`                           |
+| 异步    | 除 `createClient`、`getResManager` 与 `on` 外，所有方法均返回 `Promise`                           |
 | 失败    | 统一抛出 / reject `AvatarKitError`，见 [错误处理](#错误处理)                       |
-| 取消与超时 | 方法可选接收 `AbortSignal`（如 `AbortSignal.timeout(ms)`），用于取消等待或收紧超时上限        |
+| 取消与超时 | 方法可选接收 `AbortSignal`（如 `AbortSignal.timeout(ms)`），用于取消等待或收紧超时上限；`ResManager` 的六个方法同样支持 |
 | 时长单位  | 所有时长配置均为**毫秒**（`userSigExpireMs`、`requestTimeoutMs`、`createRetryBackoffMs`） |
 | 时间类型  | 时间点均为 `Date`；无值时为 `undefined`                                       |
 
@@ -162,11 +168,16 @@ async function main() {
     region: Region.CN, // 海外必须显式设置 Region.Overseas
     sdkAppId: 1400000000,
     secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+
+    // 以下两个字段从腾讯云控制台获取，仅供 getResManager 使用（腾讯云 API 3.0）。
+    // 不调用 getResManager 时全部可不填，不影响本示例。
+    tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+    tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
   });
 
   // ② 创建任务：返回 State.Idle 的 Session
   const session = await client.createAvatarSession({
-    avatar: { persona: '你是一位实时虚拟人助手', imageUrl: 'https://example.com/avatar.png' }, // resourceId 与 imageUrl 二选一
+    avatar: { persona: '你是一位实时虚拟人助手', imageUrl: 'https://example.com/avatar.png' }, // resourceName 与 imageUrl 二选一
   });
 
   // ③ 注册事件：必须在 start() 之前，否则会漏掉首次状态迁移与进房信息
@@ -199,7 +210,7 @@ async function main() {
 
 ### createClient
 
-创建 SDK 客户端。**这是唯一会因配置错误抛出异常的地方**，配置缺失在启动期即暴露。`Client` 无状态、可在多个并发请求间共享、可长期复用；一个 `Client` 对应一个 TRTC 应用（一个 `sdkAppId` + 一把密钥）。
+创建 SDK 客户端。**这是唯一会因配置错误抛出异常的地方**，配置缺失在启动期即暴露。`Client` 无状态、可在多个并发请求间共享、可长期复用；一个 `Client` 对应一个 TRTC 应用（一个 `sdkAppId` + 一把密钥）；若使用 `ResManager`，再配一组腾讯云 API 密钥。
 
 ```ts
 function createClient(opts: ClientOptions): Client;
@@ -234,11 +245,19 @@ interface ClientOptions {
   userSigExpireMs?: number;
   requestTimeoutMs?: number;
   httpAgent?: https.Agent;
+
+  // 以下两个字段仅供 getResManager 使用（腾讯云 API 3.0）。
+  // 不调用 getResManager 时可不填。
+  tencentCloudSecretId?: string;
+  tencentCloudSecretKey?: string;
+
   createRetryMaxAttempts?: number;
   createRetryBackoffMs?: number[];
   logger?: Logger;
 }
 ```
+
+`createClient` 的参数。**除 `sdkAppId`、`secretKey` 外，其余字段缺省表示「使用默认值」**；`tencentCloudSecretId` / `tencentCloudSecretKey` 缺省表示「不启用腾讯云 API 3.0 管理面」。
 
 | 字段                       | 类型            | 是否必填 | 说明                                                                             |
 | ------------------------ | ------------- | ---- | ------------------------------------------------------------------------------ |
@@ -246,8 +265,10 @@ interface ClientOptions {
 | `sdkAppId`               | `number`      | 是    | TRTC 应用 ID                                                                     |
 | `secretKey`              | `string`      | 是    | 该应用的 SDK 密钥（控制台「应用管理 → 应用信息 → 应用概览 → SDK 密钥」）                                  |
 | `userSigExpireMs`        | `number`      | 否    | 签名有效期（毫秒）。默认 `86400000`（24h），上限 30 天；有效值至少 `1000`（签发以秒为单位）                      |
-| `requestTimeoutMs`       | `number`      | 否    | 单次 HTTP 请求超时（毫秒）。默认 `15000`                                                    |
-| `httpAgent` | `https.Agent` | 否 | 覆盖 SDK 的 keep-alive Agent，**仅用于 HTTPS 创建任务请求**。WebSocket 连接不使用此 Agent。 |
+| `requestTimeoutMs`       | `number`      | 否    | 单次 HTTP 请求超时（毫秒）。默认 `15000`；创建会话与 `ResManager` 共用                           |
+| `httpAgent` | `https.Agent` | 否 | 覆盖 SDK 的 keep-alive Agent，**用于 HTTPS 创建任务与 `ResManager` 的云 API 请求**。WebSocket 连接不使用此 Agent |
+| `tencentCloudSecretId`   | `string`      | 条件必填 | 腾讯云 API 密钥 `SecretId`，用于 `TC3-HMAC-SHA256` 签名的 `Credential`。**使用 `ResManager` 时必填**；`createClient` 不校验 |
+| `tencentCloudSecretKey`  | `string`      | 条件必填 | 腾讯云 API 密钥 `SecretKey`，TC3 签名密钥。**与 `secretKey` 不是同一凭证，不能互相替代**；使用 `ResManager` 时必填；`createClient` 不校验 |
 | `createRetryMaxAttempts` | `number`      | 否    | `createAvatarSession` HTTP 创建阶段的总尝试次数。缺省、`0` 或 `1` 表示不重试                       |
 | `createRetryBackoffMs`   | `number[]`    | 否    | 每次重试前的等待时长（毫秒）；用尽后复用最后一个值；为空表示立即重试                                             |
 | `logger`                 | `Logger`      | 否    | 结构化日志器，见 [Logger](#logger)。默认写 `console`，`debug` 级别静默                          |
@@ -258,16 +279,44 @@ interface ClientOptions {
 
 #### secretKey
 
-> **这是整个 SDK 唯一需要你保管的秘密**。密钥用于签发 `UserSig`（HTTP 与 WebSocket 鉴权）以及自有 RTC 场景下的进房 `Token`。SDK 不会把它写入日志与错误消息。  
-> **不要直接打印 `ClientOptions` 对象**（`console.log` / `JSON.stringify` 会原样输出密钥）。需要描述配置时使用 `describeClientOptions(opts)`，它恒返回 `'ClientOptions{[redacted]}'`。
+> **这是会话侧唯一需要你保管的秘密**。密钥用于签发 `UserSig`（HTTP 与 WebSocket 鉴权）以及自有 RTC 场景下的进房 `Token`。SDK 不会把它写入日志与错误消息。  
+> **不要直接打印 `ClientOptions` 对象**（`console.log` / `JSON.stringify` 会原样输出密钥）。需要描述配置时使用 `describeClientOptions(opts)`，它会把 `secretKey` 与 `tencentCloudSecretKey` 输出为 `[redacted]`。
+>
+> 若还使用 `ResManager`，需**另行**配置腾讯云 API 密钥 `tencentCloudSecretId` / `tencentCloudSecretKey`，见下。两套凭证互不替代。
 
 #### userSigExpireMs
 
 > 签名有效期越长，被截获后的可利用窗口越长，短有效期是更好的实践。签名过期**不影响**已建立的会话，重连也照常可用。
 
+#### tencentCloudSecretId / tencentCloudSecretKey
+
+**仅在使用 `ResManager` 时需要**。`ResManager` 按腾讯云 API 3.0 调用，`tencentCloudSecretId` / `tencentCloudSecretKey` 是云 API 密钥，用于 `TC3-HMAC-SHA256` 签名。**请求体不需要调用方账号 ID `AppId`**；账号归属由签名凭证与服务端校验，`SdkAppId` 由 `sdkAppId` 自动填充。
+
+```ts
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+```
+
+| 项 | 说明 |
+|---|---|
+| `createClient` 校验 | **不校验**这两个字段，缺省合法（只使用 `createAvatarSession` 时无需配置） |
+| `getResManager` 校验 | 两者必须齐全（均为非空字符串），任一缺失抛出 `AvatarKitError{ code: Code.InvalidRequest }`，不发请求 |
+| 与 `region` 的关系 | 域名固定 `https://trtc.tencentcloudapi.com/`；`X-TC-Region` 随 `region` 变化：`Region.CN`（默认）使用 `ap-shanghai`，`Region.Overseas` 使用 `ap-singapore` |
+| 脱敏 | `tencentCloudSecretKey` 与 `secretKey` 同样脱敏；`tencentCloudSecretId` 不属密钥，但日志中也不主动打印 |
+
+> **服务器时钟**：`X-TC-Timestamp` 与服务端时间偏差超过 5 分钟会返回 `AuthFailure.SignatureExpire`。
+
+#### httpAgent
+
+可用于注入自定义 Agent / 代理 / 测试环境域名重写。**会话控制面与云 API 3.0 管理面共用该 Agent 与 `requestTimeoutMs`**，但请求域名不同；WebSocket 连接不使用此 Agent。
+
 #### createRetryMaxAttempts / createRetryBackoffMs
 
-配置 `createAvatarSession` 的 HTTP 创建阶段重试。**默认不重试**。
+配置 `createAvatarSession` 的 HTTP 创建阶段重试。**默认不重试**。`ResManager` 的六个方法不受这两个字段影响，见 [资源管理（ResManager）](#资源管理resmanager)。
 
 ```ts
 const client = createClient({
@@ -292,7 +341,7 @@ interface Logger {
 }
 ```
 
-可直接适配 pino / winston 等日志库。SDK 保证日志中不出现密钥、`UserSig`、会话票据与完整连接 URL。
+可直接适配 pino / winston 等日志库。SDK 保证日志中不出现密钥、`UserSig`、`Authorization`、会话票据与完整连接 URL。
 
 ```ts
 import pino from 'pino';
@@ -307,6 +356,28 @@ const client = createClient({
     error: (msg, meta) => log.error(meta ?? {}, msg),
   },
 });
+```
+
+### getResManager
+
+获取**资源管理**门面。与 `createAvatarSession` 同级，无状态、可长期复用、可在并发请求间共享，不启动后台定时器、不缓存结果。
+
+```ts
+class Client {
+  getResManager(): ResManager;
+}
+```
+
+凭证缺失时同步抛出 `AvatarKitError{ code: Code.InvalidRequest }`（`tencentCloudSecretId` / `tencentCloudSecretKey` 任一缺失），不发请求。详见 [资源管理（ResManager）](#资源管理resmanager)。
+
+```ts
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+const resMgr = client.getResManager();
 ```
 
 ---
@@ -342,7 +413,7 @@ class Client {
 | -------------------------------------------------- | -------------------------------------------- |
 | `userId` 为空                                        | `Code.MissingParameter`，不发请求                 |
 | `avatar.persona` 为空                                | `Code.MissingParameter`，不发请求                 |
-| `avatar.resourceId` 与 `avatar.imageUrl` 同时提供或都未提供   | `Code.InvalidRequest`，不发请求                   |
+| `avatar.resourceName` 与 `avatar.imageUrl` 同时提供或都未提供 | `Code.InvalidRequest`，不发请求                   |
 | `resolution` 不是 `''` / `'720p'` / `'1080p'` / `'2k'` | `Code.InvalidRequest`，不发请求                   |
 | `moderation` 不是 `''` / `'strict'` / `'disabled'`    | `Code.InvalidRequest`，不发请求                   |
 | `rtc` 已设置但 `roomId` 或 `userId` 为空                  | `Code.InvalidRequest`，不发请求                   |
@@ -360,7 +431,7 @@ let session;
 try {
   session = await client.createAvatarSession({
     userId: 'user_001',
-    avatar: { persona: '你是一位实时虚拟人助手', resourceId: 'res_001' },
+    avatar: { persona: '你是一位实时虚拟人助手', resourceName: 'my-avatar-01' },
     resolution: Resolution.P720,
     moderation: Moderation.Strict,
   });
@@ -401,24 +472,33 @@ interface SessionOptions {
 ```ts
 interface AvatarSpec {
   persona: string;
-  resourceId?: string;
+  resourceName?: string;
   imageUrl?: string;
 }
 ```
 
-| 字段           | 类型       | 是否必填 | 说明                               |
-| ------------ | -------- | ---- | -------------------------------- |
-| `persona`    | `string` | 是    | 人设提示词，非空，建议上限 5000 字符            |
-| `resourceId` | `string` | 条件必填 | 公共形象资源 ID。与 `imageUrl` **二选一**   |
-| `imageUrl`   | `string` | 条件必填 | 自定义形象图片地址。与 `resourceId` **二选一** |
+| 字段            | 类型       | 是否必填 | 说明                                    |
+| ------------- | -------- | ---- | ------------------------------------- |
+| `persona`     | `string` | 是    | 人设提示词，非空，建议上限 5000 字符                 |
+| `resourceName` | `string` | 条件必填 | 资源库中的数字人资源名，仅支持数字人类型资源。与 `imageUrl` **二选一** |
+| `imageUrl`    | `string` | 条件必填 | 自定义形象图片地址。与 `resourceName` **二选一**        |
 
 ```ts
-// 使用公共形象
-{ persona: '你是一位实时虚拟人助手', resourceId: 'res_001' }
+// 使用资源库形象
+{ persona: '你是一位实时虚拟人助手', resourceName: 'my-avatar-01' }
 
 // 使用自定义图片
 { persona: '你是一位实时虚拟人助手', imageUrl: 'https://example.com/avatar.png' }
 ```
+
+> `resourceName` 可用 [ResManager](#资源管理resmanager) 的 `createAvatarResource` 创建、查询到 `ResourceStatus.Ready` 后取 `resourceName` 填入。SDK 只做「与 `imageUrl` 二选一」的本地校验，不校验资源名格式与状态；服务端按下表透传错误码（`phase` 为 `"create"`）：
+>
+> | 情况 | 服务端 `code` |
+> | --- | --- |
+> | 资源名格式非法或资源类型不匹配 | `Code.InvalidParameter` |
+> | 资源不存在 | `Code.ResourceNotFound` |
+> | 资源不是 `Ready` | `FailedOperation`（无对应 `Code` 成员，用 `e.code` 与字符串比较） |
+> | 资源归属不符（私人资源不属于当前应用与当前用户，或公共资源不属于当前应用） | `Code.OperationDenied` |
 
 ### Resolution
 
@@ -466,7 +546,7 @@ SDK 从 `ClientOptions.sdkAppId` 取得 `AppId`，并以 `rtc.userId` 为虚拟�
 ```ts
 const session = await client.createAvatarSession({
   userId: 'user_001',
-  avatar: { persona: '你是一位实时虚拟人助手', resourceId: 'res_001' },
+  avatar: { persona: '你是一位实时虚拟人助手', resourceName: 'my-avatar-01' },
   rtc: { roomId: 'room_8888', userId: 'avatar_stream' },
 });
 ```
@@ -927,6 +1007,271 @@ interface HostedRtcInfo {
 
 ---
 
+## 资源管理（ResManager）
+
+`ResManager` 提供资源库资源的创建、查询与删除，创建过程异步处理，最终状态可调用 `DescribeResource` 轮询到 `Ready`。
+
+### 资源枚举与 Resource
+
+```ts
+enum ResourceStatus {
+  Processing = 'Processing', // 处理中
+  Ready = 'Ready',           // 可用
+  Fail = 'Fail',             // 处理失败，不可用
+  Deleted = 'DELETED',       // 已删除
+}
+
+enum ResourceRequestType {
+  Voice = 'voice',   // 音色，mediaType 只能是 audio
+  Avatar = 'avatar', // 实时虚拟人形象，mediaType 只能是 image
+  File = 'file',     // 媒体文件，image/audio/video 均可
+}
+
+enum ResourceMediaType {
+  Image = 'image',
+  Audio = 'audio',
+  Video = 'video',
+}
+
+// 仅用于 createVoiceResource 标注音色资源的训练模型；
+// 渲染版当前的 createAvatarSession 不暴露语音模型配置，创建资源时仍需指定。
+enum TTSModel {
+  QwenOmni = 0, // qwen_omni
+  Doubao = 1,   // doubao
+}
+
+interface Resource {
+  resourceName: string;
+  requestType: ResourceRequestType;
+  mediaType: ResourceMediaType;
+  status: ResourceStatus;
+}
+
+interface ResourceResult {
+  resourceName: string; // 服务端返回的资源名（传入或系统生成）
+  status: ResourceStatus; // 创建时恒为 Processing；删除时恒为 DELETED
+}
+
+interface ResourceListResult {
+  total: number;
+  items: Resource[];
+}
+```
+
+| 类型 | 取值 | 说明 |
+|---|---|---|
+| `ResourceStatus` | `Processing` / `Ready` / `Fail` / `DELETED` | 资源状态原文，**区分大小写**，与 `Status`（任务状态）、`State`（连接生命周期状态）不混用 |
+| `ResourceRequestType` | `voice` / `avatar` / `file` | 资源类型 |
+| `ResourceMediaType` | `image` / `audio` / `video` | 媒体类型 |
+| `TTSModel` | `QwenOmni` = `0` / `Doubao` = `1` | 音色资源的语音模型 |
+
+`describeResource` 的正常响应只会是 `Processing` 或 `Ready`，不会返回 `Fail` / `DELETED`。
+
+### createAvatarResource
+
+创建**实时虚拟人形象**资源，`imageUrl` 为形象图片地址。
+
+```ts
+createAvatarResource(resourceName: string, imageUrl: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+以下示例省略 `import`（需 `createClient`、`ResourceStatus`）；后续各小节的 `client` / `resMgr` 均沿用此处初始化。
+
+```ts
+const signal = AbortSignal.timeout(5 * 60 * 1000); // 5 分钟总超时
+
+const client = createClient({
+  sdkAppId: 1400000000,
+  secretKey: process.env.TRTC_SDK_SECRET_KEY!,
+
+  // 仅 getResManager（腾讯云 API 3.0）需要，与 secretKey 不是同一凭证。
+  tencentCloudSecretId: process.env.TENCENTCLOUD_SECRET_ID,
+  tencentCloudSecretKey: process.env.TENCENTCLOUD_SECRET_KEY,
+});
+const resMgr = client.getResManager(); // 云 API 密钥缺失时同步抛出 Code.InvalidRequest，不发请求
+
+const created = await resMgr.createAvatarResource(
+  'my-avatar-01', // 传 '' 则由服务端生成，须用 created.resourceName 取回
+  'https://example.com/avatar.png',
+  signal,
+);
+console.log(created.status); // 恒为 Processing：异步受理，不代表已可用
+
+// 创建异步完成：轮询到 Ready 后才能用于 avatar.resourceName。
+// 处理失败 / 不存在时 describeResource 抛出 Code.ResourceNotFound。
+for (;;) {
+  const info = await resMgr.describeResource(created.resourceName, signal);
+  if (info.status === ResourceStatus.Ready) {
+    // 创建成功
+    break;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+}
+```
+
+#### 本地校验
+
+| 参数 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `resourceName` | `string` | 是（可传空串） | 允许 `''`：由服务端生成 16 位 base36 随机串；非空须匹配 `[A-Za-z0-9_-]{1,64}` |
+| `imageUrl` | `string` | 是 | 只能是 `http(s)://`，≤2048 字符，端口 80/443，且不能是私有/回环/保留 IP 字面量（SSRF 防护；域名解析与公网可达性由服务端校验） |
+| `signal` | `AbortSignal` | 否 | 控制本次请求 |
+
+### createVoiceResource
+
+创建**音色/声纹**资源。
+
+```ts
+createVoiceResource(resourceName: string, audioUrl: string, ttsModel: TTSModel, language: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+| 参数 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `ttsModel` | `TTSModel` | 是（可传零值） | `TTSModel.QwenOmni` / `TTSModel.Doubao`；其它值 → `Code.InvalidRequest`，不发请求 |
+| `language` | `string` | 是（可传空串） | 语言（如 `zh` / `en` / `ja` / `ko`），≤16 个字符 |
+
+```ts
+const created = await resMgr.createVoiceResource(
+  'my-voice-01',
+  'https://example.com/voice.wav',
+  TTSModel.Doubao,
+  'zh',
+);
+
+// 不传 AiEffectVoiceParams，由服务端取默认配置
+const created2 = await resMgr.createVoiceResource(
+  'my-voice-02',
+  'https://example.com/voice2.wav',
+  TTSModel.QwenOmni,
+  '',
+);
+```
+
+### createFileResource
+
+创建**媒体文件**资源。
+
+```ts
+createFileResource(resourceName: string, mediaUrl: string, mediaType: ResourceMediaType, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+| 参数 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `mediaType` | `ResourceMediaType` | 是 | `image` / `audio` / `video` 三选一；非法或零值 → `Code.InvalidRequest`，不发请求 |
+
+```ts
+const created = await resMgr.createFileResource(
+  'my-file-01',
+  'https://example.com/file.mp4',
+  ResourceMediaType.Video,
+);
+```
+
+### describeResource
+
+按 `ResourceName` 查询单个资源。
+
+```ts
+describeResource(resourceName: string, signal?: AbortSignal): Promise<Resource>;
+```
+
+#### 参数与本地校验
+
+| 字段 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `resourceName` | `string` | 是 | 非空，必须匹配 `[A-Za-z0-9_-]{1,64}`；否则 `Code.InvalidRequest`，不发请求 |
+| `signal` | `AbortSignal` | 否 | 控制本次请求 |
+
+#### 返回值与失败条件
+
+| 条件 | 结果 |
+|---|---|
+| 资源为 `Processing` / `Ready` | `Resource` |
+| 资源不存在、已删除，或状态为 `Fail` | `AvatarKitError{ code: Code.ResourceNotFound }`，协议不区分；`Fail` 时 `message` 为简要失败原因 |
+| 其它服务端错误 | `AvatarKitError`，`phase` 为 `"describeResource"` |
+
+```ts
+import { asAvatarKitError, Code, ResourceStatus } from '@tencent-rtc/avatarkit';
+
+try {
+  const info = await resMgr.describeResource('my-avatar-01');
+  switch (info.status) {
+    case ResourceStatus.Ready:
+      // 可用于 createAvatarSession
+      break;
+    case ResourceStatus.Processing:
+      // 稍后再次查询
+      break;
+  }
+} catch (err) {
+  const e = asAvatarKitError(err);
+  if (e?.code === Code.ResourceNotFound) {
+    // 资源不存在 / 已删除 / 处理失败不可用
+  }
+  throw err;
+}
+```
+
+### describeResourceList
+
+分页查询当前 `SdkAppId` 下的资源列表。
+
+```ts
+describeResourceList(offset?: number, limit?: number, signal?: AbortSignal): Promise<ResourceListResult>;
+```
+
+#### 参数与本地校验
+
+| 参数 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `offset` | `number` | 否（可传 0） | 非负整数，`0`–`5000`，`0` 表示第一页 |
+| `limit` | `number` | 否（可传 0） | 非负整数，`0` = 服务端默认 `20`；非零必须在 `1`–`100` |
+| `signal` | `AbortSignal` | 否 | 控制本次请求 |
+
+#### 返回值与响应语义
+
+| 字段 | 说明 |
+|---|---|
+| `total` | 该 `SdkAppId` 下资源总数；**不含 `DELETED`**，包含 `Processing` / `Ready` / `Fail` |
+| `items` | 当前页资源（协议 `AiEffectItems`），按创建时间倒序，数量不超过 `limit` |
+
+```ts
+const list = await resMgr.describeResourceList(0, 20);
+
+// limit 传 0 表示使用服务端默认值 20
+const list2 = await resMgr.describeResourceList(0, 0);
+```
+
+### deleteResource
+
+按 `ResourceName` 删除资源，**幂等**（对应 `DeleteAiEffectResource`）。
+
+```ts
+deleteResource(resourceName: string, signal?: AbortSignal): Promise<ResourceResult>;
+```
+
+#### 参数与本地校验
+
+| 字段 | 类型 | 是否必填 | 说明 |
+|---|---|---|---|
+| `resourceName` | `string` | 是 | 非空，必须匹配 `[A-Za-z0-9_-]{1,64}`；否则 `Code.InvalidRequest`，不发请求 |
+| `signal` | `AbortSignal` | 否 | 控制本次请求 |
+
+#### 返回值与失败条件
+
+| 条件 | 结果 |
+|---|---|
+| 删除成功或重复删除已删除资源 | `ResourceResult`，`status` 为 `ResourceStatus.Deleted` |
+| 该 `SdkAppId` 下从未创建过该资源 | `AvatarKitError{ code: Code.ResourceNotFound }` |
+| 其它服务端错误 | `AvatarKitError`，`phase` 为 `"deleteResource"` |
+
+```ts
+const del = await resMgr.deleteResource('my-avatar-01');
+console.log(del.status); // DELETED
+```
+
+---
+
 ## 错误处理
 
 ### AvatarKitError
@@ -955,12 +1300,12 @@ class AvatarKitError extends Error {
 | 字段            | 类型                | 说明                                                                                  |
 | ------------- | ----------------- | ----------------------------------------------------------------------------------- |
 | `code`        | `Code \| string`  | 协议错误码，或 `sdk*` 前缀的 SDK 自定义码；服务端返回未收录的码时为原始字符串                                        |
-| `phase`       | `string`          | 失败阶段：`create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive` |
+| `phase`       | `string`          | 失败阶段：`create` / `handshake` / `init` / `modify` / `delete` / `transport` / `keepalive`；`ResManager` 为 `createAvatarResource` / `createVoiceResource` / `createFileResource` / `describeResource` / `describeResourceList` / `deleteResource` |
 | `summary`     | `string`          | 错误摘要                                                                                |
 | `message`     | `string`          | 完整格式化描述（每次读取时由当前字段计算），形如 `avatarkit init: InitTimeout: ... task=xxx`                   |
 | `detail`      | `string`          | 服务端补充信息（已脱敏）                                                                        |
 | `retry`       | `Disposition`     | 处置建议，见 [Disposition](#disposition)                                                 |
-| `httpStatus`  | `number`          | 仅 HTTP 创建 / 握手错误有值                                                                  |
+| `httpStatus`  | `number`          | 仅 HTTP 创建 / 握手 / 云 API 3.0 请求错误有值                                                    |
 | `closeCode`   | `number`          | 仅连接错误有值                                                                             |
 | `closeReason` | `string`          | 仅连接错误有值                                                                             |
 | `taskId`      | `string`          | 相关任务 ID                                                                             |
@@ -1016,6 +1361,10 @@ if (e) {
 | `Code.UpstreamUnavailable`  | `UpstreamUnavailable`  | 上游不可用（初始化回执专属）       |
 | `Code.Superseded`           | `Superseded`           | 已被新连接取代（当前服务端不发送，保留） |
 | `Code.InvalidRequest`       | `sdkInvalidRequest`    | 本地参数校验失败，请求未发出       |
+
+> `Code.ResourceNotFound` 在 `ResManager` 场景下同样表示「资源不存在、已删除，或处理失败不可用」，协议不区分三者。
+
+**云 API 3.0 鉴权错误**（`ResManager` 可能返回）：如 `AuthFailure.SignatureFailure`、`AuthFailure.SignatureExpire`、`AuthFailure.SecretIdNotFound`、`AuthFailure.UnauthorizedOperation`。SDK **不改写** `AvatarKitError.code`，原样保留完整字符串，`retry` 统一为 `Disposition.Fatal`。排查方向：检查 `tencentCloudSecretId` / `tencentCloudSecretKey` 是否配对、`X-TC-Version` / `X-TC-Region` 是否正确、服务器时钟偏差是否超过 5 分钟。这些码没有对应的 `Code` 成员，请用 `e.code` 与字符串比较。
 
 **SDK 自定义码**（`sdk` 前缀，本地判定）：
 
@@ -1103,18 +1452,20 @@ const StatusFailed: Status;     // 'failed'
 以脱敏形式描述 `ClientOptions`，用于日志输出。
 
 ```ts
-function describeClientOptions(o: ClientOptions): string; // 恒返回 'ClientOptions{[redacted]}'
+function describeClientOptions(o: ClientOptions): string;
 ```
+
+返回形如 `ClientOptions{region=cn sdkAppId=1400000000 secretKey=[redacted] ...}` 的字符串：把 `secretKey` 与 `tencentCloudSecretKey` 整值替换为 `[redacted]`，其余字段以明文输出以便排查配置问题；`tencentCloudSecretId` 不属密钥，但也只以 `set` / `unset` 形式出现，不输出值。
 
 ### 导出清单
 
 | 类别 | 导出                                                                                                                                     |
 | -- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 类  | `Client`、`Session`、`AvatarKitError`                                                                                                     |
+| 类  | `Client`、`Session`、`ResManager`、`AvatarKitError`                                                                                           |
 | 函数 | `createClient`、`describeClientOptions`、`regionToString`、`stateToString`、`isTerminalState`、`eventTypeToString`、`isAvatarKitError`、`asAvatarKitError`、`dispositionOf` |
-| 枚举 | `Region`、`Resolution`、`Moderation`、`State`、`EventType`、`Code`、`Disposition`                                                            |
+| 枚举 | `Region`、`Resolution`、`Moderation`、`State`、`EventType`、`Code`、`Disposition`、`ResourceStatus`、`ResourceRequestType`、`ResourceMediaType`、`TTSModel` |
 | 常量 | `StatusConnecting`、`StatusOnLive`、`StatusEnding`、`StatusEnded`、`StatusFailed`                                                          |
-| 类型 | `ClientOptions`、`Logger`、`SessionOptions`、`AvatarSpec`、`RtcInfo`、`Event`、`EventHandler`、`LiveInfo`、`HostedRtcInfo`、`Status`           |
+| 类型 | `ClientOptions`、`Logger`、`SessionOptions`、`AvatarSpec`、`RtcInfo`、`Event`、`EventHandler`、`LiveInfo`、`HostedRtcInfo`、`Status`、`Resource`、`ResourceResult`、`ResourceListResult` |
 
 ---
 
@@ -1132,6 +1483,11 @@ function describeClientOptions(o: ClientOptions): string; // 恒返回 'ClientOp
 | `resetPose` 等待上限 | 10s（SDK 另留 2s 余量）                           |
 | `close()` 等待上限 | 等待 `DeleteAck` 最多 10 秒，受理后再最多等待 10 秒，直到 WebSocket 关闭或本地进入终态 |
 | 单条消息写超时          | 3s                                          |
+| `ResourceName` 规则 | `[A-Za-z0-9_-]{1,64}` | 三个创建方法留空由服务端生成 16 位 base36 随机串；查询 / 删除必须非空 |
+| 资源素材地址长度上限 | 2048 字符 | 三个创建方法的 URL 参数；仅允许 `http(s)://`、端口 80/443，禁止私有/回环/保留 IP 字面量（SSRF 防护） |
+| 音色语言长度上限 | 16 个字符（按码点） | `createVoiceResource` 的 `language` |
+| `describeResourceList` 的 `limit` 默认 | 20 | 传 `0` 表示不传该字段；非零取值 `1`–`100` |
+| `describeResourceList` 的 `offset` 上限 | 5000 | `0` 表示第一页 |
 
 ### 不可配置项
 
@@ -1151,7 +1507,14 @@ function describeClientOptions(o: ClientOptions): string; // 恒返回 'ClientOp
 | 项         | 说明                                                                       |
 | --------- | ------------------------------------------------------------------------ |
 | `Client`  | 无状态，可在任意多个并发请求间共享                                                        |
+| `ResManager` | 无自身可变状态，方法可并发调用，无需加锁；不启动后台定时器、不缓存结果 |
 | `Session` | 方法可并发调用（多个 Promise 同时进行）；`sendAudio` 内部加锁串行，保证帧序                          |
 | handler   | 在 SDK 事件队列中同步串行执行，**长时间同步计算会阻塞整个事件循环**，耗时操作请异步化                           |
-| 进程退出      | SDK 内部定时器均 `unref()`，不会单独阻止进程退出；但活跃的 WebSocket 连接会保持进程存活，退出前请 `close()` |
+| 进程退出      | SDK 内部定时器均 `unref()`，不会单独阻止进程退出；但活跃的 WebSocket 连接会保持进程存活，退出前请 `close()`。`ResManager` 不启动任何定时器 |
+
+### 安全注意
+
+- **密钥与签名**：会话控制面用 `secretKey` 签发 `UserSig`，管理面用 `tencentCloudSecretId` / `tencentCloudSecretKey` 生成 TC3 签名；两个 `SecretKey` 都是需要保管的秘密。不要直接打印 `ClientOptions`（用 `describeClientOptions`），`UserSig` / `Authorization` 不会写入日志、指标与错误消息。
+- **调用方鉴权**：业务后端在调用 `createAvatarSession` 之前必须完成自己的用户鉴权，并确认其有权使用所请求的用户身份和资源；SDK 只负责「用密钥签名」。
+- **素材 URL 与 SSRF**：`ResManager` 的三个创建方法已在本地拒绝私有/回环/保留 IP 的字面量 host，但域名解析后的地址由服务端拉取，调用方仍须自行把关来源可信性；`AvatarSpec.imageUrl` 同理。
 
