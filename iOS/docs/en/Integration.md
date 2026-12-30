@@ -170,6 +170,11 @@ Set listeners and logging before `start`. `Active` means "live, ready to use".
 > **New creation-time options in 1.5.0** (cannot be changed while running):
 > - `options.model`: Backend model — `TCloudAvatarModelAvatarVuV2` (default, `avatar_vu_v2`) / `TCloudAvatarModelAvatarVuV1` (`avatar_vu_v1`).
 > - `options.idleMotion`: Idle motion configuration (`TCloudAvatarIdleMotion`), supporting enable/disable (`enabled`), recommendation mode (`random` / `intelligent`), custom motions (`motions`), and scheduling (`scheduling`); see API Reference §3.2.2 for field constraints.
+>
+> **New creation-time options in 1.6.0**:
+> - `options.avatarResourceName` / `options.voiceResourceName`: Avatar and voice resource names from the resource library (recommended); legacy `resourceId` / `voiceResourceId` remain supported.
+> - `options.vad`: Voice activity detection (VAD) configuration (`TCloudAvatarVadConfig`: `mode` / `threshold` / `audioFinishDelayMs` / `proactiveChatDelayMs`); creation time only, see API Reference §3.2.3.
+> - `options.recording`: Whether to record the session; defaults to `NO`; hosted RTC (built-in room layer) only.
 
 ### 3.2 Joining, Subscription, and Media
 
@@ -206,6 +211,27 @@ Capability matrix:
 | `interrupt` | yes | yes |
 
 Unsupported combinations return `Rejected` locally without sending a request.
+
+You can also switch voice, switch avatar, and apply/clear reference images while running (see API Reference §4.3 / §4.4 / §4.4.1):
+
+```objc
+// Switch to a resource-library voice
+[client updateVoiceResourceName:@"<voice-resource-name>"];
+
+// Switch avatar (supports avatarResourceName / imageUrl / videoResourceNames)
+TCloudAvatarSwitchAvatarOptions *sw = [[TCloudAvatarSwitchAvatarOptions alloc] init];
+sw.avatarResourceName = @"<avatar-resource-name>";
+sw.videoResourceNames = @[@"<video-resource-1>"];
+[client switchAvatarWithOptions:sw];
+
+// Apply / clear reference images (1~3: handheld / outfit / background)
+TCloudAvatarReferenceImage *ref = [[TCloudAvatarReferenceImage alloc] init];
+ref.resourceName = @"<image-resource-name>";
+ref.imageId = @"ref_1";
+ref.sceneType = TCloudAvatarRefImageSceneTypeOutfit;
+[client applyReferenceImages:@[ref]];
+[client clearReferenceImages];
+```
 
 ### 3.4 Stop
 
@@ -258,7 +284,7 @@ The SDK still owns task creation, keep-alive, commands, and stopping.
 1. **Keep-alive is vital.** The SDK sends a heartbeat every 5 seconds while live; the service ends the task and stops billing after 30 seconds without one.
 2. **Signatures expire.** If the session may outlive your `userSig`, use `userSigProvider`: it is called before every request and must return a **cached** current signature (do not perform network I/O in the callback).
 3. **Ending is not guaranteed when backgrounded.** The heartbeat timeout is the fallback; call `stop` when moving to the background if you need an immediate end.
-4. **The voice must match the speech model.** On a mismatch, task creation still succeeds and speech fails silently; provide `voiceId` or a cloned `voiceResourceId` — one is required. Choose a voice that matches the model (the demo fills a recommended voice when empty). See [Voice List](VoiceList.md) for all available voice IDs.
+4. **The voice must match the speech model.** On a mismatch, task creation still succeeds and speech fails silently; provide one of `voiceResourceName`, `voiceId`, or legacy `voiceResourceId` (`voiceResourceName` is mutually exclusive with the other two; `voiceResourceId` is deprecated but still accepted). Choose a voice that matches the model (the demo fills a recommended voice when empty). See [Voice List](VoiceList.md) for all preset voice IDs.
 5. **Commands have no success receipt.** `Accepted` only means "sent"; failures arrive asynchronously through `onErrorListener`.
 6. **Join credentials expire.** After `joinInfo.tokenExpireAt`, re-create the task.
 
