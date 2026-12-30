@@ -1,6 +1,7 @@
-English | [简体中文](./README.md)
-
 # Real-Time Avatar Web SDK · Delivery Package
+
+
+　Version: **1.6.0**
 
 This package contains a Web SDK that wraps the whole real-time avatar lifecycle: create a
 task, wait until live, join the RTC room, subscribe to the picture, keep-alive, drive it with
@@ -10,7 +11,7 @@ text, and stop.
 
 | Path | What |
 |---|---|
-| `sdk/` | `tcloud-avatar-web-1.5.0.tgz` (npm package) and a single-file ES module |
+| `sdk/` | `tcloud-avatar-web-tcloud-avatar-web-1.6.0.tgz` (npm package) and a single-file ES module |
 | `docs/en/`, `docs/zh/` | Integration guide, API reference, and voice list |
 | `demo/` | A runnable verification page |
 

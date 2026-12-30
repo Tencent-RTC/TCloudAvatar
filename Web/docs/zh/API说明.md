@@ -1,8 +1,8 @@
 # 实时虚拟人 Web SDK 接口文档
 
 
-> 最近更新时间：2026-12-16
-> SDK 版本：1.5.0
+> 最近更新时间：2026-12-30
+> SDK 版本：1.6.0
 > 适用平台：Web（浏览器）
 
 ## 1. 概述
@@ -21,8 +21,8 @@
 | `client.setOnErrorListener(fn)` | 设置错误监听 |
 | `client.setOnAutoplayBlockedListener(fn)` | 设置自动播放被拦截监听 |
 | `client.setLogger(fn)` | 设置诊断日志 |
-| `client.updateSession()` / `updatePersona()` / `updateVoice()` | 更新会话配置 |
-| `client.switchAvatar()` / `resetPose()` | 切换形象与复位 |
+| `client.updateSession()` / `updatePersona()` / `updateVoice()` / `updateVoiceResourceName()` | 更新会话配置 |
+| `client.switchAvatar()` / `applyReferenceImages()` / `clearReferenceImages()` / `resetPose()` | 切换形象、参考图与复位 |
 | `client.sendText()` / `speak()` / `action()` / `interrupt()` | 驱动实时虚拟人 |
 | `client.setMicrophoneMuted()` / `isMicrophoneMuted()` | 控制本地麦克风上行 |
 | `client.setCameraEnabled()` / `isCameraEnabled()` | 控制本地摄像头（默认关闭） |
@@ -37,6 +37,8 @@
 | `TCloudAvatarOptions` | class | 创建参数，见 3.2.1 |
 | `TCloudAvatarRtcInfo` | class | 鉴权与身份信息，见 3.2.2 |
 | `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | 待机动作配置，见 3.2.3 |
+| `TCloudAvatarVadConfig` | class | 说话结束与轮次判断参数（VAD） |
+| `TCloudAvatarReferenceImage` | class | 参考图条目，见 4.4 |
 | `TCloudAvatarClient` | class | 客户端，见第 4 节 |
 | `TCloudAvatarTaskState` | object | 任务状态枚举，见 5.1 |
 | `TCloudAvatarUpdateResult` | object | 指令受理结果枚举，见 5.2 |
@@ -79,13 +81,17 @@ import {
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权与身份信息，见 3.2.2 |
 | `persona` | string | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | string | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
-| `imageUrl` | string | 二选一 | 实时虚拟人形象图地址，需为公网可访问的 `http(s)` 地址 |
+| `avatarResourceName` | string | 三选一 | 资源库中的实时虚拟人资源名（推荐） |
+| `resourceId` | string | 三选一 | 已生成实时虚拟人资产 ID（已废弃，仍兼容）；不推荐新接入使用 |
+| `imageUrl` | string | 三选一 | 实时虚拟人形象图地址，需为公网可访问的 `http(s)` 地址 |
 | `welcomeMessage` | string | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `idleMotion` | `TCloudAvatarIdleMotion` | 否 | 待机动作配置，见 3.2.3；不传则不配置，创建后不可热更新 |
 | `ttsModel` | number | 是 | 语音模型，取值 `TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`）；创建后不可修改 |
-| `voiceId` | string | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
-| `voiceResourceId` | string | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
+| `voiceResourceName` | string | 否 | 资源库中的声纹/音色资源名（推荐）；与 `voiceId`、`voiceResourceId` 互斥 |
+| `voiceId` | string | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceName` 互斥 |
+| `voiceResourceId` | string | 否 | 克隆音色 ID（已废弃，仍兼容）；与 `voiceResourceName` 互斥 |
+| `vad` | `TCloudAvatarVadConfig` | 否 | 说话结束与轮次判断参数，字段见下方 |
+| `recording` | boolean | 否 | 是否开启录制，默认 `false`；仅托管 RTC 可开启 |
 | `llmTemperature` | number | 否 | 采样温度，取值范围 `[0, 2)` |
 | `llmMaxTokens` | number | 否 | 单轮回复最大 token 数，取值范围 `[1, 65536]` |
 | `model` | string | 否 | 后端模型，取值 `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2`（默认）；不传时 SDK 默认使用 `AVATAR_VU_V2`，创建后不可修改 |
@@ -97,7 +103,16 @@ import {
 | `moderation` | number | 否 | 内容审核策略，取值 `TCloudAvatarModerationLevel.STRICT` / `OFF`；默认 `STRICT`，见 5.7 |
 | `region` | number | 否 | 服务区域，取值 `TCloudAvatarRegion.CN`（默认）/ `GLOBAL`，见下方 |
 
-`resourceId` 与 `imageUrl` 必须且只能填写一个。所有字段均可通过构造参数或同名 setter 设置，setter 返回 options 本身，支持链式调用。
+`avatarResourceName`、`resourceId` 与 `imageUrl` 必须且只能填写一个；`voiceResourceName` 与 `voiceId`、`voiceResourceId` 互斥。所有字段均可通过构造参数或同名 setter 设置，setter 返回 options 本身，支持链式调用。
+
+**`vad` 字段（`TCloudAvatarVadConfig`）**
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `mode` | number | 轮次判断模式：`0` 过滤附和/背景音（默认），`1` 用户开口即打断 |
+| `threshold` | number | 拟声词、嘈杂声屏蔽力度，`[0, 1]`，默认 `0.5`；仅 `mode=0` 生效 |
+| `audioFinishDelayMs` | number | 语音结束后静音多久触发响应，`[200, 6000]` 毫秒，默认 `400`；仅 `mode=0` 生效 |
+| `proactiveChatDelayMs` | number | 用户静默后主动发起对话的延迟（毫秒）；`0` 表示不主动（默认），否则 `[500, 30000]` |
 
 **`region` 取值**
 
@@ -311,7 +326,8 @@ client.start()
 |---|---|---|---|
 | `options.persona` | string | 否 | 新人设，最长 5,000 个 UTF-8 字符 |
 | `options.voiceId` | string | 否 | 新预设音色名称（平台内置音色库） |
-| `options.voiceResourceId` | string | 否 | 新克隆音色 ID；与 `voiceId` 二选一 |
+| `options.voiceResourceId` | string | 否 | 新克隆音色 ID（已废弃，仍兼容） |
+| `options.voiceResourceName` | string | 否 | 新声纹/音色资源名；与 `voiceId`、`voiceResourceId` 互斥 |
 | `options.llmConfig` | object | 否 | 大模型配置：`temperature` / `maxTokens` |
 
 返回：`TCloudAvatarUpdateResult`。
@@ -336,6 +352,16 @@ client.start()
 
 返回：`TCloudAvatarUpdateResult`。
 
+#### updateVoiceResourceName(voiceResourceName)
+
+切换为资源库中的声纹/音色资源名，等价于 `updateSession({ voiceResourceName })`。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `voiceResourceName` | string | 是 | 声纹/音色资源名 |
+
+返回：`TCloudAvatarUpdateResult`。
+
 ### 4.4 形象
 
 #### switchAvatar(options)
@@ -344,8 +370,34 @@ client.start()
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `options.resourceId` | string | 是 | 目标实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
-| `options.videos` | string[] | 是 | 转场视频地址列表，1~10 个，需为 `http(s)` 地址 |
+| `options.avatarResourceName` | string | 三选一 | 目标实时虚拟人资源名（推荐） |
+| `options.imageUrl` | string | 三选一 | 目标形象图地址，公网 `http(s)` |
+| `options.resourceId` | string | 三选一 | 目标实时虚拟人资产 ID（已废弃，仍兼容）；需配合 `videos` 使用 |
+| `options.videoResourceNames` | string[] | 否 | 转场视频资源名列表，0~5 个（使用新目标字段时） |
+| `options.videos` | string[] | 否 | 转场视频地址列表，1~10 个 `http(s)` 地址（仅旧版 `resourceId` 使用） |
+
+`avatarResourceName`、`imageUrl` 与 `resourceId` 三选一；使用新字段时不要同时传旧版 `resourceId` / `videos`。
+
+返回：`TCloudAvatarUpdateResult`。
+
+#### applyReferenceImages(images)
+
+添加或应用参考图（`ReferenceImageOperation`，`Operation=apply`）。
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `images` | `TCloudAvatarReferenceImage[]` | 是 | 参考图列表，1~3 张 |
+| `images[].resourceName` | string | 二选一 | 资源库图片资源名，仅支持图片类型 |
+| `images[].imageUrl` | string | 二选一 | 参考图公网 `http(s)` 地址 |
+| `images[].imageId` | string | 是 | 参考图稳定标识，1~64 字符，单次请求内不可重复 |
+| `images[].sceneType` | string | 是 | 场景类型：`TCloudAvatarRefImageSceneType.HANDHELD`（`handheld`，手持物）/ `OUTFIT`（`outfit`，换装）/ `BACKGROUND`（`background`，换背景） |
+| `images[].description` | string | 否 | 自然语言描述，最多 1000 字符 |
+
+返回：`TCloudAvatarUpdateResult`。该指令仅表示本地已下发，不同步返回渲染结果；最终效果通过 `onError` 上报失败。
+
+#### clearReferenceImages()
+
+清除全部参考图（`ReferenceImageOperation`，`Operation=clear`，不支持定点删除）。
 
 返回：`TCloudAvatarUpdateResult`。
 
@@ -567,3 +619,14 @@ client.start()
 7. **自动播放策略。** 浏览器可能拦截远端音频自动播放，此时会触发 `setOnAutoplayBlockedListener`；请在用户手势中调用回调参数中的 `resume()`。
 8. **画面与房间层。** 设置 `videoContainer` 时 SDK 进房、渲染画面、播放音频并自动开麦；不设置时只做任务管理，不接触音视频链路，进房信息通过 `getJoinInfo()` 取得。填充方式由 `videoFit` 控制，默认 `FIT`（完整显示）。
 
+## 8. 更新历史
+
+| 版本 | 更新时间 | 更新说明 |
+|---|---|---|
+| 1.6.0 | 2026-12-30 | 新增资源库资源名参数 `avatarResourceName` / `voiceResourceName`（旧 `resourceId` / `voiceResourceId` 已废弃但仍兼容）；新增创建参数 `vad`（`TCloudAvatarVadConfig`）与 `recording`；新增参考图操作 `applyReferenceImages` / `clearReferenceImages`（`ReferenceImageOperation`）与 `updateVoiceResourceName`；`switchAvatar` 支持新字段 `avatarResourceName` / `imageUrl` / `videoResourceNames`（旧 `resourceId` + `videos` 仍兼容）。 |
+| 1.5.0 | 2026-12-21 | 新增后端模型选择参数 `options.model` 及枚举 `TCloudAvatarModel`（`AVATAR_VU_V1` / `AVATAR_VU_V2`），默认使用 `AVATAR_VU_V2`，支持在创建任务时切换后端模型；新增待机动作配置 `options.idleMotion`（`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`）。 |
+| 1.4.1 | 2026-11-26 | 统一各端行为：设置 `videoContainer` 时才启用内置房间层（进房、订阅、渲染、音频播放、自动开麦）即 **SDK 托管**；不设置时 SDK 只负责任务管理，不会自动进房、播放音频或开启麦克风，即 **自行接管**。新增 `client.joinInfo` / `getJoinInfo()`，作为自行接管时的唯一交接点。 |
+| 1.4.0 | 2026-11-23 | 全球区域启用独立后端：`region` 选择 `TCloudAvatarRegion.GLOBAL` 时使用新的接入地址；默认（中国大陆）区域不变。 |
+| 1.3.0-beta | 2026-11-20 | 切换正式环境协议：语音模型字段改为整型 `ttsModel`；形象字段改为 `resourceId` / `imageUrl`；开场白改为 `welcomeMessage`；移除参考图、待机动作、VAD、语速与语言参数；指令收敛为「切换形象 / 复位 / 播报 / 对话 / 动作 / 打断」。诊断日志：任务日志统一带 TaskId 前缀，指令日志补充错误码与 RequestId；`RTC info` 等门面日志也走 `setLogger` 通道。 |
+| 1.2.0-beta | 2026-11-10 | Beta 测试版：提供实时虚拟人任务创建、进房订阅、文本驱动、麦克风/摄像头控制与结束。 |
+| 1.1.0 | 2026-11-08 | 首次对外发布。公开枚举采用数值枚举；监听器与日志通过客户端对象设置，创建后显式调用 `start()` |

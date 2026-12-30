@@ -281,8 +281,12 @@
         padding: 4px 8px;
         font-size: 12px;
       }
-      #idleMotionFields[hidden] {
+      #idleMotionFields[hidden],
+      #vadFields[hidden] {
         display: none;
+      }
+      .ref-image-row select {
+        min-width: 0;
       }
       #secret {
         border-color: #f04438;
@@ -351,11 +355,8 @@
           <label for="persona" data-i18n="Persona（必填）">Persona（必填）</label>
           <textarea id="persona"></textarea>
 
-          <label for="imageUrl" data-i18n="ImageUrl（与 ResourceId 二选一）">ImageUrl（与 ResourceId 二选一）</label>
+          <label for="imageUrl" data-i18n="ImageUrl（必填，公网 http(s)）">ImageUrl（必填，公网 http(s)）</label>
           <input id="imageUrl" placeholder="https://example.com/avatar.png" autocomplete="off" />
-
-          <label for="resourceId">ResourceId</label>
-          <input id="resourceId" placeholder="数字人资产 ID" data-i18n-placeholder="数字人资产 ID" autocomplete="off" />
 
           <label for="welcomeMessage">WelcomeMessage</label>
           <input id="welcomeMessage" placeholder="热情打招呼" data-i18n-placeholder="热情打招呼" autocomplete="off" />
@@ -372,6 +373,37 @@
 
           <label for="voiceId">VoiceId</label>
           <input id="voiceId" placeholder="留空 = 示例推荐音色（doubao: Vivi 2.0 / qwen_omni: Tina）" data-i18n-placeholder="留空 = 示例推荐音色（doubao: Vivi 2.0 / qwen_omni: Tina）" autocomplete="off" />
+
+          <div class="section-title" data-i18n="VAD 与录制">VAD 与录制</div>
+          <label for="vadModeSwitch" data-i18n="启用 VAD">启用 VAD</label>
+          <select id="vadModeSwitch">
+            <option value="omit" data-i18n="不启用（默认）">不启用（默认）</option>
+            <option value="enable" data-i18n="启用">启用</option>
+          </select>
+          <div id="vadFields" hidden>
+            <label for="vadMode" data-i18n="VAD Mode（0 过滤附和/背景音，1 开口即打断）">VAD Mode（0 过滤附和/背景音，1 开口即打断）</label>
+            <select id="vadMode">
+              <option value="0" data-i18n="0（过滤附和/背景音，默认）">0（过滤附和/背景音，默认）</option>
+              <option value="1" data-i18n="1（用户开口即打断）">1（用户开口即打断）</option>
+            </select>
+            <div class="row">
+              <div>
+                <label for="vadThreshold" data-i18n="Threshold（[0, 1]，默认 0.5）">Threshold（[0, 1]，默认 0.5）</label>
+                <input id="vadThreshold" type="number" min="0" max="1" step="0.01" value="0.5" />
+              </div>
+              <div>
+                <label for="vadAudioFinishDelayMs" data-i18n="AudioFinishDelayMs（[200, 6000]，默认 400）">AudioFinishDelayMs（[200, 6000]，默认 400）</label>
+                <input id="vadAudioFinishDelayMs" type="number" min="200" max="6000" step="50" value="400" />
+              </div>
+            </div>
+            <label for="vadProactiveChatDelayMs" data-i18n="ProactiveChatDelayMs（0 或 [500, 30000]）">ProactiveChatDelayMs（0 或 [500, 30000]）</label>
+            <input id="vadProactiveChatDelayMs" type="number" min="0" max="30000" step="100" value="0" />
+          </div>
+          <label for="recording" data-i18n="开启录制（仅托管 RTC 可开启）">开启录制（仅托管 RTC 可开启）</label>
+          <div class="row" style="align-items: center">
+            <input id="recording" type="checkbox" style="width: auto" />
+            <span class="field-hint" data-i18n="默认关闭；仅创建时生效。">默认关闭；仅创建时生效。</span>
+          </div>
 
           <div class="section-title" data-i18n="待机动作（IdleMotion）">待机动作（IdleMotion）</div>
           <label for="idleMotionMode" data-i18n="待机动作模式">待机动作模式</label>
@@ -461,6 +493,18 @@
             <button id="actionBtn" class="secondary" disabled data-i18n="触发动作">触发动作</button>
           </div>
           <button id="interruptBtn" class="secondary" style="margin-top: 8px" disabled data-i18n="打断当前输出">打断当前输出</button>
+
+
+          <div class="section-title" data-i18n="画面操作（ReferenceImageOperation）">画面操作（ReferenceImageOperation）</div>
+          <div id="refImageList" class="idle-motion-list"></div>
+          <div class="row">
+            <button id="addRefImageBtn" type="button" class="secondary" data-i18n="添加参考图">添加参考图</button>
+            <button id="applyRefImagesBtn" class="secondary" disabled data-i18n="应用参考图">应用参考图</button>
+            <button id="clearRefImagesBtn" class="secondary" disabled data-i18n="清除参考图">清除参考图</button>
+          </div>
+          <div class="field-hint" data-i18n="每张图必填 ImageUrl 与 ImageId；ImageId 单次请求内唯一；SceneType：handheld / outfit / background。">
+            每张图必填 ImageUrl 与 ImageId；ImageId 单次请求内唯一；SceneType：handheld / outfit / background。
+          </div>
 
           <pre id="log"></pre>
         </section>

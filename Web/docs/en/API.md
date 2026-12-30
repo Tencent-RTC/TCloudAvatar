@@ -1,8 +1,8 @@
 # Real-Time Avatar Web SDK API Reference
 
 
-> Last updated: 2026-12-16
-> SDK version: 1.5.0
+> Last updated: 2026-12-30
+> SDK version: 1.6.0
 > Platform: Web (browser)
 
 ## 1. Overview
@@ -21,8 +21,8 @@ This document describes the public interfaces, parameters, return values, states
 | `client.setOnErrorListener(fn)` | Sets the error listener |
 | `client.setOnAutoplayBlockedListener(fn)` | Sets the autoplay-blocked listener |
 | `client.setLogger(fn)` | Sets the diagnostic logger |
-| `client.updateSession()` / `updatePersona()` / `updateVoice()` | Updates session configuration |
-| `client.switchAvatar()` / `resetPose()` | Switches the avatar and resets the pose |
+| `client.updateSession()` / `updatePersona()` / `updateVoice()` / `updateVoiceResourceName()` | Updates session configuration |
+| `client.switchAvatar()` / `applyReferenceImages()` / `clearReferenceImages()` / `resetPose()` | Switches the avatar, manages reference images, and resets the pose |
 | `client.sendText()` / `speak()` / `action()` / `interrupt()` | Drives the real-time avatar |
 | `client.setMicrophoneMuted()` / `isMicrophoneMuted()` | Controls the local microphone uplink |
 | `client.setCameraEnabled()` / `isCameraEnabled()` | Controls the local camera (off by default) |
@@ -36,7 +36,9 @@ This document describes the public interfaces, parameters, return values, states
 | `TCloudAvatar` | class | Entry class (`TCloudAvatar.createAvatarClient(options)`); see section 3 |
 | `TCloudAvatarOptions` | class | Creation options; see 3.2.1 |
 | `TCloudAvatarRtcInfo` | class | Authentication and identity information; see 3.2.2 |
-| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | Idle motion configuration; see 3.2.3 |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | Idle-motion configuration; see 3.2.3 |
+| `TCloudAvatarVadConfig` | class | Voice activity / turn detection configuration (VAD) |
+| `TCloudAvatarReferenceImage` | class | One reference image item; see 4.4 |
 | `TCloudAvatarClient` | class | Client; see section 4 |
 | `TCloudAvatarTaskState` | object | Task state enum; see 5.1 |
 | `TCloudAvatarUpdateResult` | object | Command acceptance result enum; see 5.2 |
@@ -79,16 +81,20 @@ The interface returns a `TCloudAvatarClient` instance synchronously. At this poi
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Authentication and identity information; see 3.2.2 |
 | `persona` | string | Yes | Persona description, up to 5,000 UTF-8 characters |
-| `resourceId` | string | One of two | Generated real-time avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | string | One of two | Real-Time Avatar image URL; must be a publicly reachable `http(s)` URL |
+| `avatarResourceName` | string | One of three | Avatar resource name from the resource library (recommended) |
+| `resourceId` | string | One of three | Generated avatar asset ID (deprecated, still accepted); not recommended for new integrations |
+| `imageUrl` | string | One of three | Real-time avatar image URL; must be a publicly reachable `http(s)` URL |
 | `welcomeMessage` | string | No | Opening-line instruction, up to 200 UTF-8 characters |
-| `idleMotion` | `TCloudAvatarIdleMotion` | No | Idle motion configuration; see 3.2.3. If omitted, no idle motion is configured; cannot be hot-updated after creation |
+| `idleMotion` | `TCloudAvatarIdleMotion` | No | Idle-motion configuration; see 3.2.3. Omit it to disable idle motions; it cannot be changed after creation |
 | `ttsModel` | number | Yes | Speech model: `TCloudAvatarTtsModel.QWEN_OMNI` (`0`) / `TCloudAvatarTtsModel.DOUBAO` (`1`); cannot be changed after creation |
-| `voiceId` | string | No | Preset voice name (from the platform voice library); use it together with a cloned voice: provide one of them at creation (the demo fills a recommended voice when empty) |
-| `voiceResourceId` | string | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
+| `voiceResourceName` | string | No | Voice resource name from the resource library (recommended); mutually exclusive with `voiceId` / `voiceResourceId` |
+| `voiceId` | string | No | Preset voice name (from the platform voice library); mutually exclusive with `voiceResourceName` |
+| `voiceResourceId` | string | No | Cloned voice ID (deprecated, still accepted); mutually exclusive with `voiceResourceName` |
+| `vad` | `TCloudAvatarVadConfig` | No | Voice activity / turn detection configuration; fields below |
+| `recording` | boolean | No | Whether to record the session; defaults to `false`; only available with hosted RTC |
 | `llmTemperature` | number | No | Sampling temperature in `[0, 2)` |
 | `llmMaxTokens` | number | No | Maximum tokens per reply in `[1, 65536]` |
-| `model` | string | No | Backend model: `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2` (default); when omitted, the SDK defaults to `AVATAR_VU_V2`; cannot be changed after creation |
+| `model` | string | No | Backend model: `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2` (default); when omitted, the SDK uses `AVATAR_VU_V2`; cannot be changed after creation |
 | `resolution` | string | No | Resolution: `TCloudAvatarResolution.P720` (default) / `TCloudAvatarResolution.P1080` / `TCloudAvatarResolution.P2K` |
 | `trtcSdk` | object | No | Web only: the real-time audio/video SDK **module** (default export, not an engine instance); required when `videoContainer` is set (or use the global `window.TRTC`) |
 | `videoContainer` | Element / string | No | Web only: container for the real-time avatar video (element or its id). **Setting it enables the built-in room layer** (join, subscription, rendering, audio playback, automatic microphone uplink); when omitted, the SDK only handles task management and does not touch the audio/video link |
@@ -97,7 +103,16 @@ The interface returns a `TCloudAvatarClient` instance synchronously. At this poi
 | `moderation` | number | No | Content moderation policy: `TCloudAvatarModerationLevel.STRICT` / `OFF`; default `STRICT`; see 5.7 |
 | `region` | number | No | Service region: `TCloudAvatarRegion.CN` (default) / `GLOBAL`; see below |
 
-Exactly one of `resourceId` and `imageUrl` must be provided. Every field can be passed in the constructor or set with the matching setter; setters return the options object, so calls can be chained.
+Exactly one of `avatarResourceName`, `resourceId`, and `imageUrl` must be provided; `voiceResourceName` is mutually exclusive with `voiceId` / `voiceResourceId`. Every field can be passed in the constructor or set with the matching setter; setters return the options object, so calls can be chained.
+
+**`vad` fields (`TCloudAvatarVadConfig`)**
+
+| Field | Type | Description |
+|---|---|---|
+| `mode` | number | Turn detection mode: `0` filters back-channel/background (default), `1` interrupts as soon as the user speaks |
+| `threshold` | number | Noise suppression strength within `[0, 1]`, default `0.5`; effective only when `mode = 0` |
+| `audioFinishDelayMs` | number | Silence duration before responding, `[200, 6000]` ms, default `400`; effective only when `mode = 0` |
+| `proactiveChatDelayMs` | number | Delay before proactively starting a dialogue after silence (ms); `0` = disabled (default), otherwise `[500, 30000]` |
 
 **`region` values**
 
@@ -121,22 +136,22 @@ Every field can be passed in the constructor or set with the matching setter.
 
 #### 3.2.3 TCloudAvatarIdleMotion
 
-Idle motion configuration. **Only takes effect at creation; cannot be hot-updated while the task is running**; if `options.idleMotion` is not set, idle motions are not enabled.
+Idle-motion configuration. **It takes effect only at creation time and cannot be hot-updated while the task is running.** Omit `options.idleMotion` to leave idle motions unconfigured.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `enabled` | boolean | No | Whether to enable idle motions, default `true`; when `false`, the other fields are ignored |
-| `recommend` | string | No | Recommendation mode: `random` (weighted random, default) / `intelligent` (recommended based on persona and conversation) |
-| `motions` | `TCloudAvatarMotion[]` | No | Custom motion list, up to 50 entries |
-| `motions[].name` | string | Yes | Motion display name, up to 200 characters |
-| `motions[].content` | string | Yes | Motion execution text, 1–200 characters |
-| `motions[].weight` | number | No | Selection weight in `[0.1, 10]`, default `1` |
-| `motions[].motionDescription` | string | No | Description of the scenarios in which this idle motion is appropriate, used to select a motion when `recommend` is `intelligent`; up to 100 characters |
-| `scheduling` | `TCloudAvatarMotionScheduling` | No | Motion pacing configuration |
-| `scheduling.motionInterval` | number | No | Interval between two motions, in `[5, 60]` seconds, default `10` |
-| `scheduling.restAfterMotion` | number | No | Idle duration after a motion, in `[1, 60]` seconds, default `5` |
+| `enabled` | boolean | No | Whether to enable idle motions; defaults to `true`. When `false`, the remaining fields are ignored |
+| `recommend` | string | No | Recommendation mode: `random` (weighted random, default) / `intelligent` (based on persona and dialogue) |
+| `motions` | `TCloudAvatarMotion[]` | No | Custom motions, up to 50 entries |
+| `motions[].name` | string | Yes | Display name, up to 200 characters |
+| `motions[].content` | string | Yes | Motion text, 1–200 characters |
+| `motions[].weight` | number | No | Selection weight in `[0.1, 10]`; default `1` |
+| `motions[].motionDescription` | string | No | Scenario description for this idle motion, used to choose motions when `recommend` is `intelligent`; up to 100 characters |
+| `scheduling` | `TCloudAvatarMotionScheduling` | No | Motion pacing |
+| `scheduling.motionInterval` | number | No | Interval between motions in `[5, 60]` seconds; default `10` |
+| `scheduling.restAfterMotion` | number | No | Rest duration after a motion in `[1, 60]` seconds; default `5` |
 
-`motionDescription` describes **"when this motion is appropriate"**, for example "suitable for a friendly, relaxed conversation"; when `recommend` is `intelligent`, the server uses it to select a motion. What the motion actually does is described by `content`.
+`motionDescription` explains **when this motion is appropriate**, for example “suitable for a friendly, relaxed conversation”. When `recommend` is `intelligent`, the server uses it to choose motions. What the motion actually does is described by `content`.
 
 When idle motions are enabled, the SDK automatically uses the custom motion source; no extra configuration is needed.
 
@@ -155,9 +170,9 @@ const options = new TCloudAvatarOptions({
     motions: [
       new TCloudAvatarMotion({
         name: 'Nod',
-        content: 'Nod gently',
+        content: 'nod gently',
         weight: 2,
-        motionDescription: 'When agreeing or confirming',
+        motionDescription: 'when agreeing or confirming',
       }),
     ],
     scheduling: new TCloudAvatarMotionScheduling({
@@ -168,7 +183,7 @@ const options = new TCloudAvatarOptions({
 })
 ```
 
-Idle motions take effect only when the task is created and cannot be modified while the task is running; if `idleMotion` is not set, the real-time avatar behaves by default. Fill in the configuration as in the table above, and keep a single configuration within 8 KB; exceeding it returns a parameter error. The values and combinations in the configuration are validated by the server when the task starts; if the configuration is not accepted, the task fails to start (`Status=failed`), so ask the user to check the idle motion settings. Before use, make sure the corresponding server environment has enabled the idle motion capability.
+Idle motions take effect only when the task is created and cannot be changed while the task is running. If `idleMotion` is omitted, the avatar uses its default behavior. Fill in the fields as described above and keep the configuration under 8 KB; larger values return an invalid-parameter error. The server validates the values and combinations when the task starts; if the configuration is rejected, the task fails to start (`Status=failed`). Ask the user to review the idle-motion settings. Confirm that the idle-motion capability is enabled for your server environment before use.
 
 #### 3.2.4 Return value
 
@@ -312,7 +327,8 @@ Updates session configuration. Multiple fields can be sent in one request. At le
 |---|---|---|---|
 | `options.persona` | string | No | New persona, up to 5,000 UTF-8 characters |
 | `options.voiceId` | string | No | New preset voice name (from the platform voice library) |
-| `options.voiceResourceId` | string | No | New cloned voice ID; mutually exclusive with `voiceId` |
+| `options.voiceResourceId` | string | No | New cloned voice ID (deprecated, still accepted) |
+| `options.voiceResourceName` | string | No | New voice resource name; mutually exclusive with `voiceId` / `voiceResourceId` |
 | `options.llmConfig` | object | No | LLM configuration: `temperature` / `maxTokens` |
 
 Returns: `TCloudAvatarUpdateResult`.
@@ -337,6 +353,16 @@ Switches the preset voice. Equivalent to `updateSession({ voiceId })`.
 
 Returns: `TCloudAvatarUpdateResult`.
 
+#### updateVoiceResourceName(voiceResourceName)
+
+Switches to a voice resource name from the resource library. Equivalent to `updateSession({ voiceResourceName })`.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `voiceResourceName` | string | Yes | Voice resource name |
+
+Returns: `TCloudAvatarUpdateResult`.
+
 ### 4.4 Real-Time Avatar
 
 #### switchAvatar(options)
@@ -345,8 +371,34 @@ Switches the real-time avatar.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `options.resourceId` | string | Yes | Target avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `options.videos` | string[] | Yes | Transition video URLs; 1–10 `http(s)` URLs |
+| `options.avatarResourceName` | string | One of three | Target avatar resource name (recommended) |
+| `options.imageUrl` | string | One of three | Target avatar image URL (public `http(s)`) |
+| `options.resourceId` | string | One of three | Target avatar asset ID (deprecated, still accepted); use together with `videos` |
+| `options.videoResourceNames` | string[] | No | Transition video resource names, 0–5 (when using the new target fields) |
+| `options.videos` | string[] | No | Transition video URLs, 1–10 `http(s)` URLs (legacy `resourceId` only) |
+
+Provide exactly one of `avatarResourceName`, `imageUrl`, and `resourceId`; do not mix the new fields with the legacy `resourceId` / `videos` pair.
+
+Returns: `TCloudAvatarUpdateResult`.
+
+#### applyReferenceImages(images)
+
+Adds or applies reference images (`ReferenceImageOperation`, `Operation=apply`).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `images` | `TCloudAvatarReferenceImage[]` | Yes | 1–3 reference images |
+| `images[].resourceName` | string | One of two | Image resource name from the resource library (image resources only) |
+| `images[].imageUrl` | string | One of two | Public `http(s)` image URL |
+| `images[].imageId` | string | Yes | Stable identifier, 1–64 characters, unique within one request |
+| `images[].sceneType` | string | Yes | Scene type: `TCloudAvatarRefImageSceneType.HANDHELD` (`handheld`, handheld object) / `OUTFIT` (`outfit`) / `BACKGROUND` (`background`) |
+| `images[].description` | string | No | Natural-language description, at most 1000 characters |
+
+Returns: `TCloudAvatarUpdateResult`. The call only confirms local dispatch; the final rendering result is not returned synchronously, and failures are reported through `onError`.
+
+#### clearReferenceImages()
+
+Clears all reference images (`ReferenceImageOperation`, `Operation=clear`; partial removal is not supported).
 
 Returns: `TCloudAvatarUpdateResult`.
 
@@ -567,4 +619,14 @@ Use `error.retryable` to decide whether a retry is advised. `error.detail` is fo
 7. **Autoplay policy.** Browsers may block remote audio autoplay. The SDK reports this through `setOnAutoplayBlockedListener`; call `resume()` from the callback inside a user gesture.
 8. **Video and the room layer.** Setting `videoContainer` makes the SDK join the room, render video, play audio, and start the microphone uplink. When it is omitted, the SDK only handles task management and does not touch the audio/video link; read the join information through `getJoinInfo()`. The fill mode is controlled by `videoFit`, defaulting to `FIT` (full frame).
 
+## 8. Changelog
 
+| Version | Date | Description |
+|---|---|---|
+| 1.6.0 | 2026-12-30 | Added resource-library name parameters `avatarResourceName` / `voiceResourceName` (legacy `resourceId` / `voiceResourceId` deprecated but still accepted); added creation parameters `vad` (`TCloudAvatarVadConfig`) and `recording`; added reference-image operations `applyReferenceImages` / `clearReferenceImages` (`ReferenceImageOperation`) and `updateVoiceResourceName`; `switchAvatar` now supports `avatarResourceName` / `imageUrl` / `videoResourceNames` (legacy `resourceId` + `videos` still accepted). |
+| 1.5.0 | 2026-12-21 | Added the backend model option `options.model` and enum `TCloudAvatarModel` (`AVATAR_VU_V1` / `AVATAR_VU_V2`), defaulting to `AVATAR_VU_V2`, to switch backend models at task creation; added idle-motion configuration `options.idleMotion` (`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`). |
+| 1.4.1 | 2026-11-26 | Unified behaviour across platforms: the built-in room layer (join, subscription, rendering, audio playback, automatic microphone uplink) is enabled only when `videoContainer` is set — this is the **SDK-managed** approach. Without it, the SDK only handles task management and never joins the room, plays audio or starts the microphone — the **self-managed** approach. Added `client.joinInfo` / `getJoinInfo()` as the single hand-off point when self-managed. |
+| 1.4.0 | 2026-11-23 | The global region now has its own backend: `TCloudAvatarRegion.GLOBAL` uses a new endpoint; the default (Mainland China) region is unchanged. |
+| 1.3.0-beta | 2026-11-20 | Switched to the production protocol: the speech model field is now the integer `ttsModel`; the avatar fields are `resourceId` / `imageUrl`; the opening line is `welcomeMessage`; removed reference images, idle motion, VAD, speech rate and language; commands are consolidated into switch-avatar / reset / speak / chat / action / interrupt. Diagnostics: task logs carry a `[taskId=…]` prefix; command logs include the error code and RequestId; facade logs such as `RTC info` now go through `setLogger`. |
+| 1.2.0-beta | 2026-11-10 | Beta release: create an avatar task, join and subscribe, drive it with text, control the microphone/camera, and end it. |
+| 1.1.0 | 2026-11-08 | First public release. Public enums use numeric values; listeners and logging are set on the client, and `start()` is called explicitly after creation |

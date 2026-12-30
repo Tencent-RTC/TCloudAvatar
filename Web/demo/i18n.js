@@ -151,6 +151,95 @@ export const EN = {
     'Config template loaded; fill in AppId / Secret / UserId and click "Create and connect"',
   '⚠️ 没有检测到 window.TRTC —— 检查页面的 trtc.js script 是否加载成功':
     '⚠️ window.TRTC not found — check that the page loaded trtc.js successfully',
+
+  // ---------- 新协议字段（20261217） ----------
+  'AvatarResourceName（资源库资源名，推荐）': 'AvatarResourceName (resource-library name, recommended)',
+  'ResourceId（已废弃，仍兼容）': 'ResourceId (deprecated, still accepted)',
+  'ImageUrl（与 ResourceName / ResourceId 三选一）':
+    'ImageUrl (pick one of ResourceName / ResourceId / ImageUrl)',
+  'AvatarResourceName、ResourceId 与 ImageUrl 三选一；填写其中一个会自动清空另外两个。':
+    'Choose exactly one of AvatarResourceName, ResourceId, and ImageUrl; filling one clears the other two.',
+  'VoiceResourceName（资源库音色资源名，推荐）':
+    'VoiceResourceName (resource-library voice name, recommended)',
+  'VoiceId（与 ResourceName / ResourceId 三选一）':
+    'VoiceId (pick one of ResourceName / VoiceId / VoiceResourceId)',
+  'VoiceResourceId（已废弃，仍兼容）': 'VoiceResourceId (deprecated, still accepted)',
+  'VoiceResourceName、VoiceId 与 VoiceResourceId 三选一；填写其中一个会自动清空另外两个。':
+    'Choose exactly one of VoiceResourceName, VoiceId, and VoiceResourceId; filling one clears the other two.',
+  'VAD 与录制': 'VAD and recording',
+  '启用 VAD': 'Enable VAD',
+  '不启用（默认）': 'Disabled (default)',
+  'VAD Mode（0 过滤附和/背景音，1 开口即打断）':
+    'VAD mode (0 filters back-channel/background, 1 interrupts on user speech)',
+  '0（过滤附和/背景音，默认）': '0 (filter back-channel/background, default)',
+  '1（用户开口即打断）': '1 (interrupt when the user speaks)',
+  'Threshold（[0, 1]，默认 0.5）': 'Threshold ([0, 1], default 0.5)',
+  'AudioFinishDelayMs（[200, 6000]，默认 400）':
+    'AudioFinishDelayMs ([200, 6000], default 400)',
+  'ProactiveChatDelayMs（0 或 [500, 30000]）':
+    'ProactiveChatDelayMs (0 or [500, 30000])',
+  '开启录制（仅托管 RTC 可开启）': 'Enable recording (hosted RTC only)',
+  '默认关闭；仅创建时生效。': 'Off by default; applies only at creation time.',
+  '使用 VoiceResourceName': 'Using VoiceResourceName',
+  '使用 VoiceResourceId': 'Using VoiceResourceId',
+  'VAD 配置已启用': 'VAD configured',
+  '录制已开启': 'Recording enabled',
+
+  // ---------- 切换形象（SwitchAvatar） ----------
+  '切换形象（SwitchAvatar）': 'Switch avatar (SwitchAvatar)',
+  '目标类型': 'Target type',
+  'avatarResourceName（资源库资源名，推荐）':
+    'avatarResourceName (resource-library name, recommended)',
+  'imageUrl（公网形象图）': 'imageUrl (public image URL)',
+  'resourceId（旧版资产 ID，兼容）': 'resourceId (legacy asset ID, compatible)',
+  '目标值': 'Target value',
+  '资源名 / 公网图片 URL / 资产 ID': 'Resource name / public image URL / asset ID',
+  'VideoResourceNames（逗号分隔，0~5 个）':
+    'VideoResourceNames (comma-separated, 0–5 items)',
+  'Videos（旧版视频 URL，逗号分隔，1~10 个）':
+    'Videos (legacy video URLs, comma-separated, 1–10 items)',
+  '切换形象': 'Switch avatar',
+  '请填写切换形象的目标值': 'Enter a target value for switching the avatar',
+
+  // ---------- 参考图（ReferenceImageOperation） ----------
+  '画面操作（ReferenceImageOperation）': 'Picture operations (ReferenceImageOperation)',
+  '添加参考图': 'Add reference image',
+  '应用参考图': 'Apply reference images',
+  '清除参考图': 'Clear reference images',
+  '每张图 ResourceName 与 ImageUrl 二选一；ImageId 单次请求内唯一；SceneType：handheld / outfit / background。':
+    'Each image needs exactly one of ResourceName / ImageUrl; ImageId must be unique within one request; SceneType: handheld / outfit / background.',
+  '资源名（与 ImageUrl 二选一）': 'Resource name (or ImageUrl)',
+  '公网图片 URL（与 ResourceName 二选一）': 'Public image URL (or ResourceName)',
+  'ImageId（必填，1~64 字符）': 'ImageId (required, 1–64 chars)',
+  '描述（可选）': 'Description (optional)',
+  '请至少添加一张参考图': 'Add at least one reference image',
+  'ImageUrl（与 AvatarResourceName 二选一）':
+    'ImageUrl (or AvatarResourceName, pick one)',
+  'AvatarResourceName 与 ImageUrl 二选一；填写其中一个会自动清空另一个。':
+    'Choose either AvatarResourceName or ImageUrl; filling one clears the other.',
+  'VoiceId（与 VoiceResourceName 二选一）':
+    'VoiceId (or VoiceResourceName, pick one)',
+  'VoiceResourceName 与 VoiceId 二选一；填写其中一个会自动清空另一个（均留空时使用推荐音色）。':
+    'Choose either VoiceResourceName or VoiceId; filling one clears the other (both empty uses the recommended voice).',
+  '资源名 / 公网图片 URL': 'Resource name / public image URL',
+  '请填写 AvatarResourceName 或 ImageUrl': 'Enter AvatarResourceName or ImageUrl',
+  '本地校验未通过（REJECTED），请检查必填项、互斥字段与格式（详见上方调试信息）':
+    'Local validation failed (REJECTED); check required fields, mutually exclusive fields, and formats (see the debug info above)',
+  '目标 ImageUrl 必须是公网 http(s) 地址':
+    'Target ImageUrl must be a public http(s) URL',
+  '参考图每条必须且只能填写 ResourceName 或 ImageUrl 其中一个':
+    'Each reference image needs exactly one of ResourceName or ImageUrl',
+  '参考图 ImageUrl 必须是公网 http(s) 地址':
+    'Reference image ImageUrl must be a public http(s) URL',
+  '参考图每条必须填写 ImageId': 'Each reference image requires an ImageId',
+  '参考图 ImageId 不能重复': 'Reference image ImageId values must be unique',
+  'ImageUrl（必填，公网 http(s)）': 'ImageUrl (required, public http(s))',
+  '目标 ImageUrl': 'Target ImageUrl',
+  '每张图必填 ImageUrl 与 ImageId；ImageId 单次请求内唯一；SceneType：handheld / outfit / background。':
+    'Each image requires ImageUrl and ImageId; ImageId must be unique within one request; SceneType: handheld / outfit / background.',
+  '公网图片 URL（必填）': 'Public image URL (required)',
+  '请填写 ImageUrl': 'Enter ImageUrl',
+  '参考图每条必须填写 ImageUrl': 'Each reference image requires an ImageUrl',
 }
 
 /** 各语言的词表。zh 故意不在里面 */

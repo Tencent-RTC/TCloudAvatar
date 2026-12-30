@@ -27,17 +27,22 @@ export const DEMO_CONFIG = {
   avatar: {
     persona: '你是甜甜 Tina，声音温暖亲切，回答问题简洁有条理。',
     imageUrl: '',
-    resourceId: '',
     welcomeMessage: '热情打招呼',
   },
   tts: {
     // 语音模型：doubao / qwen_omni
     model: 'qwen_omni',
-    // 音色必须与 model 匹配。留空时示例页会填入该模型的推荐音色
-    // （doubao: Vivi 2.0 / qwen_omni: Tina）；服务端要求 VoiceId 或 ResourceId 至少一个。
+    // 留空时示例页会填入该模型的推荐音色（doubao: Vivi 2.0 / qwen_omni: Tina）。
     // ⚠️ 不匹配的音色不会在创建时报错，而是播报时静默失败（接口仍返回成功）。
     voiceId: '',
   },
+  /**
+   * VAD（可选，仅创建时生效）；null = 不启用。
+   * { mode: 0, threshold: 0.5, audioFinishDelayMs: 400, proactiveChatDelayMs: 0 }
+   */
+  vad: null,
+  /** 是否开启录制（默认 false；仅托管 RTC 可开启） */
+  recording: false,
   /**
    * 待机动作（可选，仅创建时生效）。
    * null = 不配置；也可以填一个对象用于预填表单：

@@ -1,6 +1,7 @@
-简体中文 | [English](./README.en.md)
-
 # 实时虚拟人 Web SDK · 交付包
+
+
+　版本：**1.6.0**
 
 这个包里是一个把实时虚拟人整条链路封装好的 Web SDK：创建任务、等待开播、加入实时音视频房间订阅画面、保活、文本驱动、结束。
 
@@ -8,7 +9,7 @@
 
 | 路径 | 内容 |
 |---|---|
-| `sdk/` | `tcloud-avatar-web-1.5.0.tgz`（npm 包）与可直接 `<script type="module">` 引入的单文件 |
+| `sdk/` | `tcloud-avatar-web-tcloud-avatar-web-1.6.0.tgz`（npm 包）与可直接 `<script type="module">` 引入的单文件 |
 | `docs/zh/`、`docs/en/` | 集成文档、API 说明与音色列表 |
 | `demo/` | 可运行的示例页面 |
 
