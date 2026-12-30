@@ -18,6 +18,9 @@ export const DEMO_CONFIG = {
   /** 控制面鉴权身份 */
   userId: '',
 
+  // 后端模型：avatar_vu_v2（默认）/ avatar_vu_v1
+  model: 'avatar_vu_v2',
+
   resolution: '720p',
   // 内容审核：strict（默认）/ off（关闭审核）
   moderation: 'strict',
@@ -35,4 +38,17 @@ export const DEMO_CONFIG = {
     // ⚠️ 不匹配的音色不会在创建时报错，而是播报时静默失败（接口仍返回成功）。
     voiceId: '',
   },
+  /**
+   * 待机动作（可选，仅创建时生效）。
+   * null = 不配置；也可以填一个对象用于预填表单：
+   * {
+   *   enabled: true,
+   *   recommend: 'random',       // random / intelligent
+   *   motions: [
+   *     { name: '点头', content: '轻轻点头', weight: 2, motionDescription: '赞同或确认时' },
+   *   ],
+   *   scheduling: { motionInterval: 12, restAfterMotion: 4 },
+   * }
+   */
+  idleMotion: null,
 }

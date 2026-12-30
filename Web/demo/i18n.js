@@ -45,6 +45,8 @@ export const EN = {
   '全球（海外）': 'Global (overseas)',
   '海外客户必须显式切换为「全球」；不切换会走中国大陆后端。':
     'Overseas customers must explicitly switch to “Global”; otherwise the mainland China backend is used.',
+  '仅创建时生效，运行中不可修改。':
+    'Applies only at creation time and cannot be changed while running.',
   'strict（严格审核，默认）': 'strict (default)',
   'off（关闭审核）': 'off (no moderation)',
   '默认 strict；仅创建时生效，运行中不可修改。':
@@ -65,6 +67,31 @@ export const EN = {
   '创建并连接': 'Create and connect',
   '停止': 'Stop',
   '清空日志': 'Clear log',
+
+  // ---------- 待机动作 ----------
+  '待机动作（IdleMotion）': 'Idle motions (IdleMotion)',
+  '待机动作模式': 'Idle-motion mode',
+  '不配置（默认）': 'Not configured (default)',
+  '启用': 'Enabled',
+  '显式关闭': 'Explicitly disabled',
+  '仅创建任务时生效；运行中修改需停止后重新创建。':
+    'Applies only when the task is created; stop and recreate to change it while running.',
+  '推荐方式': 'Recommendation mode',
+  'random（加权随机）': 'random (weighted random)',
+  'intelligent（按人设推荐）': 'intelligent (based on persona)',
+  '动作间隔（秒）': 'Motion interval (seconds)',
+  '动作后静止（秒）': 'Rest after motion (seconds)',
+  '自定义动作': 'Custom motions',
+  '「适用场景」说明何时适合使用该动作；具体动作由「动作执行文本」描述。':
+    '“Scenario” explains when the motion fits; “Motion text” describes what it does.',
+  '添加动作': 'Add motion',
+  '填入示例': 'Fill example',
+  '动作名': 'Motion name',
+  '动作执行文本': 'Motion text',
+  '权重': 'Weight',
+  '适用场景': 'Scenario',
+  '删除': 'Remove',
+  '待机动作配置已启用': 'Idle motions configured',
 
   // ---------- 画面与控制 ----------
   '数字人画面': 'Digital human picture',
@@ -93,6 +120,8 @@ export const EN = {
     'Secret is required (it is used to compute userSig locally)',
   '服务区域取值非法': 'Invalid service region',
   '服务区域：{region}': 'Service region: {region}',
+  '后端模型取值非法': 'Invalid backend model',
+  '后端模型：{model}': 'Backend model: {model}',
   '请填写 VoiceId（当前语音模型没有推荐音色）':
     'VoiceId is required (no recommended voice for the current speech model)',
   'VoiceId 留空，使用推荐音色 {voice}':

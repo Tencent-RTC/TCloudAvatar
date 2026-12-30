@@ -1,7 +1,7 @@
 # 实时虚拟人 iOS SDK 接口文档
 
 
-> SDK 版本：1.4.1
+> SDK 版本：1.5.0
 > 适用平台：iOS（Objective-C / Swift 可调用）
 
 ## 1. 概述
@@ -46,6 +46,7 @@
 | `TCloudAvatarActionResultCompletion` | block | 麦克风 / 摄像头操作的结果回调 |
 | `TCloudAvatarSessionUpdate` | class | 会话配置更新 |
 | `TCloudAvatarLlmConfig` | class | 大模型配置 |
+| `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | 待机动作配置 |
 
 ## 3. 初始化
 
@@ -72,11 +73,13 @@
 | `resourceId` | NSString | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
 | `imageUrl` | NSString | 二选一 | 形象图地址，公网 `http(s)` |
 | `welcomeMessage` | NSString | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
+| `idleMotion` | `TCloudAvatarIdleMotion *` | 否 | 待机动作配置，见 3.2.2；`nil` 表示不配置，仅创建时生效，运行中不可修改 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | 语音模型，`TCloudAvatarTtsModelQwenOmni`（`0`）/ `TCloudAvatarTtsModelDoubao`（`1`），创建后不可修改 |
 | `voiceId` | NSString | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
 | `voiceResourceId` | NSString | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
 | `llmTemperature` | NSNumber | 否 | 采样温度 `[0, 2)` |
 | `llmMaxTokens` | NSNumber | 否 | 单轮最大 token `[1, 65536]` |
+| `model` | NSString | 否 | 后端模型：`TCloudAvatarModelAvatarVuV1`（`avatar_vu_v1`）/ `TCloudAvatarModelAvatarVuV2`（`avatar_vu_v2`，默认）；不设置时默认使用 `TCloudAvatarModelAvatarVuV2`，创建后不可修改 |
 | `resolution` | NSString | 否 | 分辨率：`TCloudAvatarResolution720p`（默认）/ `1080p` / `2K` |
 | `moderationLevel` | `TCloudAvatarModerationLevel` | 否 | 内容审核策略，默认 `Strict` |
 | `region` | `TCloudAvatarRegion` | 否 | 服务区域，默认 `TCloudAvatarRegionCN` |
@@ -96,7 +99,44 @@
 
 海外业务**必须显式设置** `TCloudAvatarRegionGlobal`；不设置会走中国大陆后端。
 
-#### 3.2.2 TCloudAvatarRtcInfo
+#### 3.2.2 TCloudAvatarIdleMotion
+
+待机动作配置。**仅在创建任务时生效，任务运行中不可修改**；`options.idleMotion` 为 `nil` 时不配置待机动作。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `enabled` | `NSNumber *` | 否 | 是否启用待机动作；`nil` 视为开启，显式设为 `@NO` 时关闭待机动作 |
+| `recommend` | `NSString *` | 否 | 推荐方式：`@"random"`（加权随机）/ `@"intelligent"`（按人设与对话智能推荐） |
+| `motions` | `NSArray<TCloudAvatarMotion *> *` | 否 | 自定义动作列表，最多 50 条（超范围由服务端拒绝） |
+| `motions[].name` | `NSString *` | 否 | 动作名称，最长 200 字符 |
+| `motions[].content` | `NSString *` | 否 | 动作内容描述，1~200 字符 |
+| `motions[].weight` | `NSNumber *` | 否 | 抽取权重，取值范围 `[0.1, 10]`，默认 `1`（超范围由服务端拒绝） |
+| `motions[].motionDescription` | `NSString *` | 否 | 适用场景说明，用于 `intelligent` 推荐时选择动作，最长 100 字符 |
+| `scheduling` | `TCloudAvatarMotionScheduling *` | 否 | 动作节奏配置 |
+| `scheduling.motionInterval` | `NSNumber *` | 否 | 两次动作间隔（秒），取值范围 `[5, 60]`，默认 `10`（超范围由服务端拒绝） |
+| `scheduling.restAfterMotion` | `NSNumber *` | 否 | 动作后静止时长（秒），取值范围 `[1, 60]`，默认 `5`（超范围由服务端拒绝） |
+
+```objc
+TCloudAvatarMotion *nod = [[TCloudAvatarMotion alloc] init];
+nod.name = @"点头";
+nod.content = @"轻轻点头";
+nod.weight = @2;
+nod.motionDescription = @"赞同或确认时";
+
+TCloudAvatarMotionScheduling *scheduling = [[TCloudAvatarMotionScheduling alloc] init];
+scheduling.motionInterval = @12;
+scheduling.restAfterMotion = @4;
+
+TCloudAvatarIdleMotion *idleMotion = [[TCloudAvatarIdleMotion alloc] init];
+idleMotion.enabled = @YES;
+idleMotion.recommend = @"random";
+idleMotion.motions = @[nod];
+idleMotion.scheduling = scheduling;
+
+options.idleMotion = idleMotion;
+```
+
+#### 3.2.3 TCloudAvatarRtcInfo
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -105,13 +145,13 @@
 | `userSig` | NSString | 条件必填 | 任务管理鉴权签名；未提供 `userSigProvider` 时必填 |
 | `userSigProvider` | block | 条件必填 | 签名获取 block，每个请求前调用 |
 
-#### 3.2.3 返回参数
+#### 3.2.4 返回参数
 
 | 类型 | 说明 |
 |---|---|
 | `TCloudAvatarClient` | 实时虚拟人客户端；参数不合法时返回 `nil` |
 
-#### 3.2.4 示例
+#### 3.2.5 示例
 
 ```objc
 TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"1400000000"
@@ -251,9 +291,9 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 `Strict`（默认）/ `Off`。`Off` 也可能被服务端策略抬高为 `Strict`。
 
-### 5.5 语音模型与分辨率取值
+### 5.5 语音模型、后端模型与分辨率取值
 
-`TCloudAvatarTtsModelQwenOmni`（`0`）、`TCloudAvatarTtsModelDoubao`（`1`）为语音模型取值；`TCloudAvatarResolution720p`、`TCloudAvatarResolution1080p`、`TCloudAvatarResolution2K` 为分辨率取值。
+`TCloudAvatarTtsModelQwenOmni`（`0`）、`TCloudAvatarTtsModelDoubao`（`1`）为语音模型取值；`TCloudAvatarModelAvatarVuV1`（`@"avatar_vu_v1"`）、`TCloudAvatarModelAvatarVuV2`（`@"avatar_vu_v2"`）为后端模型取值；`TCloudAvatarResolution720p`、`TCloudAvatarResolution1080p`、`TCloudAvatarResolution2K` 为分辨率取值。
 
 ## 6. 进房信息
 
@@ -274,3 +314,9 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 - 回调默认投递到**主队列**，可用 `callbackQueue` 指定其他队列。
 - SDK 内部使用独立串行队列做网络与定时，不阻塞调用方。
 - SDK 不监听前后台：退后台或进程被杀时，由服务端在心跳超时后结束任务并停止计费；需要主动结束请在退后台时调用 `stop`。
+
+## 8. 更新日志
+
+| 版本 | 发布日期 | 更新说明 |
+|---|---|---|
+| 1.5.0 | 2026-12-22 | **待机动作配置**：新增 `idleMotion` 参数（`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`），支持开启/关闭、随机或智能推荐、自定义动作列表（名称、内容、权重、适用场景）以及动作间隔与静止时长配置；仅创建任务时生效，运行中不可修改。<br>**后端模型切换**：新增 `model` 参数（`TCloudAvatarModelAvatarVuV1` / `TCloudAvatarModelAvatarVuV2`，对应 `avatar_vu_v1` / `avatar_vu_v2`），iOS 默认使用 `avatar_vu_v2`，可显式切回旧版模型。 |

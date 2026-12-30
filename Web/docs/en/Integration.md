@@ -137,6 +137,9 @@ sequenceDiagram
 ```js
 import {
   TCloudAvatar,
+  TCloudAvatarIdleMotion,
+  TCloudAvatarMotion,
+  TCloudAvatarMotionScheduling,
   TCloudAvatarOptions,
   TCloudAvatarRtcInfo,
   TCloudAvatarTaskState,
@@ -181,6 +184,32 @@ client.start()
 (the state is `TCloudAvatarTaskState.IDLE`; creation only validates parameters and initializes the object).
 Calling `start()` moves it to `CREATING`; observe the creation phase via `setOnStateChangeListener` —
 `TCloudAvatarTaskState.ACTIVE` means "live, ready to use"; joining and the microphone start asynchronously afterwards.
+
+**Idle motion (optional)**
+
+`idleMotion` only takes effect at creation and cannot be hot-updated while the task is running; if omitted, no idle motion is configured. You only need to construct the objects — the SDK handles serialization:
+
+```js
+const options = new TCloudAvatarOptions({
+  // ...required fields above
+  idleMotion: new TCloudAvatarIdleMotion({
+    enabled: true,
+    recommend: 'random',
+    motions: [
+      new TCloudAvatarMotion({
+        name: 'Nod',
+        content: 'Nod gently',
+        weight: 2,
+        motionDescription: 'When agreeing or confirming',
+      }),
+    ],
+    scheduling: new TCloudAvatarMotionScheduling({
+      motionInterval: 12,
+      restAfterMotion: 4,
+    }),
+  }),
+})
+```
 
 ### 3.3 Joining, Subscription, and Media
 

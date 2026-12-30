@@ -167,6 +167,10 @@ Set listeners and logging before `start`. `Active` means "live, ready to use".
 
 > **Overseas services must explicitly set** `options.region = TCloudAvatarRegionGlobal`; otherwise the mainland China backend is used.
 
+> **New creation-time options in 1.5.0** (cannot be changed while running):
+> - `options.model`: Backend model — `TCloudAvatarModelAvatarVuV2` (default, `avatar_vu_v2`) / `TCloudAvatarModelAvatarVuV1` (`avatar_vu_v1`).
+> - `options.idleMotion`: Idle motion configuration (`TCloudAvatarIdleMotion`), supporting enable/disable (`enabled`), recommendation mode (`random` / `intelligent`), custom motions (`motions`), and scheduling (`scheduling`); see API Reference §3.2.2 for field constraints.
+
 ### 3.2 Joining, Subscription, and Media
 
 With `videoContainer` set, on `Active` the SDK joins with the server-issued credentials, subscribes to the remote video, attaches it to the container, and starts the microphone automatically:
