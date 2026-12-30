@@ -1,6 +1,6 @@
 # 实时虚拟人 Flutter SDK 接口文档
 
-> SDK 版本：1.5.0
+> SDK 版本：1.6.0
 > 适用平台：Flutter（Android / iOS）
 
 ## 1. 概述
@@ -47,13 +47,17 @@ TCloudAvatarOptions(
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 鉴权信息 |
 | `persona` | `String` | 是 | 人设，最长 5000 字符 |
-| `resourceId` | `String?` | 二选一 | 资产库形象 ID |
-| `imageUrl` | `String?` | 二选一 | 公网图片地址 |
+| `avatarResourceName` | `String?` | 三选一 | 资源库形象资源名（推荐） |
+| `resourceId` | `String?` | 三选一 | 资产库形象 ID（已废弃，仍兼容） |
+| `imageUrl` | `String?` | 三选一 | 公网图片地址 |
 | `welcomeMessage` | `String?` | 否 | 开场白，最长 200 字符 |
 | `idleMotion` | `TCloudAvatarIdleMotion?` | 否 | 待机动作配置，见 3.3；不传则不配置，创建后不可修改 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | `qwenOmni`（`0`）/ `doubao`（`1`） |
-| `voiceId` | `String?` | 二选一 | 内置音色 |
-| `voiceResourceId` | `String?` | 二选一 | 克隆音色 |
+| `voiceResourceName` | `String?` | 否 | 资源库声纹/音色资源名（与 `voiceId` / `voiceResourceId` 互斥） |
+| `voiceId` | `String?` | 否 | 内置音色 |
+| `voiceResourceId` | `String?` | 否 | 克隆音色（已废弃，仍兼容） |
+| `vad` | `TCloudAvatarVadConfig?` | 否 | 说话结束与轮次判断参数 |
+| `recording` | `bool?` | 否 | 是否开启录制，默认 `false`；仅托管 RTC 可开启 |
 | `llmTemperature` | `double?` | 否 | `[0, 2)` |
 | `llmMaxTokens` | `int?` | 否 | `[1, 65536]` |
 | `model` | `TCloudAvatarModel?` | 否 | 后端模型：`avatarVuV1`（默认）/ `avatarVuV2`；不传由服务端默认，创建后不可修改 |
@@ -64,8 +68,8 @@ TCloudAvatarOptions(
 
 约束：
 
-- `resourceId` 与 `imageUrl` 必须且只能提供一个；
-- `voiceId` 与 `voiceResourceId` 至少提供一个；
+- `avatarResourceName`、`resourceId` 与 `imageUrl` 必须且只能提供一个；
+- `voiceResourceName` 与 `voiceId`、`voiceResourceId` 互斥；三者至少提供一个；
 - 参数不合法时构造函数抛出 `ArgumentError`。
 
 ### 3.2 TCloudAvatarRtcInfo
@@ -172,8 +176,12 @@ final client = TCloudAvatarClient.createAvatarClient(options);
 | `interrupt()` | 两者 | 打断当前输出 |
 | `updatePersona(String persona)` | 两者 | 更新人设 |
 | `updateVoice(String voiceId)` | 两者 | 切换同模型音色 |
-| `updateSession(TCloudAvatarSessionUpdate update)` | 两者 | 合并下发人设 / 音色 / 克隆音色 / 大模型配置 |
-| `switchAvatar(String resourceId, List<String> videoUrls)` | 两者 | 切换形象 |
+| `updateVoiceResourceName(String resourceName)` | 两者 | 切换同模型音色资源名 |
+| `updateSession(TCloudAvatarSessionUpdate update)` | 两者 | 合并下发人设 / 音色 / 大模型配置 |
+| `switchAvatar(String resourceId, List<String> videoUrls)` | 两者 | 切换形象（旧字段） |
+| `switchAvatarWithOptions(TCloudAvatarSwitchAvatarOptions options)` | 两者 | 切换形象（`avatarResourceName` / `imageUrl` / `videoResourceNames`） |
+| `applyReferenceImages(List<TCloudAvatarReferenceImage> images)` | 两者 | 添加/应用参考图（1~3 张，`sceneType` 取 `TCloudAvatarRefImageSceneType.handheld` / `outfit` / `background`） |
+| `clearReferenceImages()` | 两者 | 清除全部参考图 |
 | `resetPose()` | 两者 | 复位姿态 |
 
 `TCloudAvatarSessionUpdate` 至少设置一项，空更新会被本地拒绝（`rejected`）：
@@ -182,7 +190,8 @@ final client = TCloudAvatarClient.createAvatarClient(options);
 |---|---|
 | `persona` | 人设描述 |
 | `voiceId` | 预设音色名称 |
-| `voiceResourceId` | 克隆音色 ID |
+| `voiceResourceId` | 克隆音色 ID（已废弃，仍兼容） |
+| `voiceResourceName` | 声纹/音色资源名（与 `voiceId` / `voiceResourceId` 互斥） |
 | `llmConfig` | `TCloudAvatarLlmConfig`：`temperature` 取值 `[0, 2)`，`maxTokens` 取值 `[1, 65536]` |
 
 返回值 `TCloudAvatarUpdateResult`：

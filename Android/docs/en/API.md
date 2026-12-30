@@ -1,7 +1,7 @@
 # Real-Time Avatar Android SDK API Reference
 
 
-> SDK version: 1.5.0
+> SDK version: 1.6.0
 > Platform: Android (Java 8 / minSdk 21)
 
 ## 1. Overview
@@ -75,12 +75,16 @@ Invalid parameters return `null` (synchronous validation; no listener fires).
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Task-management authentication |
 | `persona` | String | Yes | Persona description, up to 5,000 UTF-8 characters |
-| `resourceId` | String | One of two | Generated avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | String | One of two | Real-Time Avatar image URL, public `http(s)` |
+| `avatarResourceName` | String | One of three | Avatar resource name from the resource library (recommended) |
+| `resourceId` | String | One of three | Generated avatar asset ID (deprecated, still accepted) |
+| `imageUrl` | String | One of three | Real-Time Avatar image URL, public `http(s)` |
 | `welcomeMessage` | String | No | Opening-line instruction, up to 200 UTF-8 characters |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | Speech model: `TCloudAvatarTtsModel.QWEN_OMNI` (`0`) / `TCloudAvatarTtsModel.DOUBAO` (`1`); cannot change after creation |
-| `voiceId` | String | No | Preset voice name (from the platform voice library); one of voiceId / cloned voice is required at creation (the demo fills a recommended voice when empty) |
-| `voiceResourceId` | String | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
+| `voiceResourceName` | String | No | Voice resource name from the resource library (recommended); mutually exclusive with `voiceId` / `voiceResourceId` |
+| `voiceId` | String | No | Preset voice name (from the platform voice library); mutually exclusive with `voiceResourceName` |
+| `voiceResourceId` | String | No | Cloned voice ID (deprecated, still accepted); mutually exclusive with `voiceResourceName` |
+| `vad` | `TCloudAvatarVadConfig` | No | VAD parameters (`mode` / `threshold` / `audioFinishDelayMs` / `proactiveChatDelayMs`) |
+| `recording` | Boolean | No | Whether to record, defaults to `false`; only available with hosted RTC |
 | `llmTemperature` | Double | No | Sampling temperature `[0, 2)` |
 | `llmMaxTokens` | Integer | No | Max tokens per turn `[1, 65536]` |
 | `model` | `TCloudAvatarModel` | No | Backend model: `TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2` (default); when omitted, defaults to `AVATAR_VU_V2`; cannot change after creation |
@@ -91,7 +95,7 @@ Invalid parameters return `null` (synchronous validation; no listener fires).
 | `cameraContainer` | `ViewGroup` | No | Local camera preview container; may be null (publish without preview) |
 | `videoFit` | `TCloudAvatarVideoFit` | No | Filling mode, defaults to `FIT` |
 
-Exactly one of `resourceId` and `imageUrl` must be set. Every field has a same-named setter returning the options object for chaining.
+Exactly one of `avatarResourceName`, `resourceId`, and `imageUrl` must be set; `voiceResourceName` is mutually exclusive with `voiceId` / `voiceResourceId`. Every field has a same-named setter returning the options object for chaining.
 
 **`region` values**
 
@@ -166,7 +170,7 @@ Register listeners and the logger first, then call `start()`. Receiving `ACTIVE`
 
 ### 4.3 Session configuration
 
-`updateSession(TCloudAvatarSessionUpdate)` may combine persona (`persona`), voice (`voiceId` / `voiceResourceId`) and LLM (`llmConfig`: `temperature` / `maxTokens`) updates; `updatePersona(String)` and `updateVoice(String)` are shortcuts.
+`updateSession(TCloudAvatarSessionUpdate)` may combine persona (`persona`), voice (`voiceResourceName` / `voiceId` / `voiceResourceId`) and LLM (`llmConfig`: `temperature` / `maxTokens`) updates; `updatePersona(String)`, `updateVoice(String)`, and `updateVoiceResourceName(String)` are shortcuts.
 
 ### 4.4 Switch avatar
 
@@ -174,7 +178,24 @@ Register listeners and the logger first, then call `start()`. Receiving `ACTIVE`
 client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4"));
 ```
 
-`resourceId` is the avatar asset ID; at least one switch video is required and each must be a public `http(s)` URL.
+The new protocol fields are also supported:
+
+```java
+client.switchAvatar(new TCloudAvatarSwitchAvatarOptions()
+        .setAvatarResourceName("<avatar-resource-name>")
+        .setVideoResourceNames(Arrays.asList("<video-resource-1>")));
+client.switchAvatar(new TCloudAvatarSwitchAvatarOptions()
+        .setImageUrl("https://example.com/avatar.png"));
+```
+
+Provide exactly one of `avatarResourceName` (recommended), `imageUrl`, and legacy `resourceId`; do not mix the new fields with legacy `resourceId` / `videos`.
+
+### 4.4.1 Reference images
+
+- `applyReferenceImages(List<TCloudAvatarReferenceImage>)`: applies 1–3 reference images. Each item needs exactly one of `resourceName` / `imageUrl`, `imageId` (1–64 chars, unique in one request), `sceneType` (`TCloudAvatarRefImageSceneType`: `HANDHELD` / `OUTFIT` / `BACKGROUND`), and optional `description` (≤1000 chars).
+- `clearReferenceImages()`: clears all reference images.
+
+Both return `TCloudAvatarUpdateResult`, confirming local dispatch only; the rendering result is not returned synchronously.
 
 ### 4.5 Reset pose
 

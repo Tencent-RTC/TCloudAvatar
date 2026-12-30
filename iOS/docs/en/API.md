@@ -1,7 +1,7 @@
 # Real-Time Avatar iOS SDK API Reference
 
 
-> SDK version: 1.5.0
+> SDK version: 1.6.0
 > Platform: iOS (Objective-C; callable from Swift)
 
 ## 1. Overview
@@ -19,8 +19,9 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 | `client.onStateChangeListener` | State listener |
 | `client.onErrorListener` | Error listener |
 | `client.logger` | Diagnostic log |
-| `updateSession:` / `updatePersona:` / `updateVoice:` | Session configuration |
-| `switchAvatar:videos:` / `resetPose` | Switch avatar and reset the pose |
+| `updateSession:` / `updatePersona:` / `updateVoice:` / `updateVoiceResourceName:` | Session configuration (persona, voice, LLM settings) |
+| `switchAvatarWithOptions:` / `switchAvatar:videos:` / `resetPose` | Switch avatar and reset the pose |
+| `applyReferenceImages:` / `clearReferenceImages` | Apply or clear reference images (handheld / outfit / background) |
 | `sendText:action:` / `speak:` / `action:` / `interrupt` | Drive the avatar |
 | `client.joinInfo` | Join information |
 | `client.isMicrophoneMuted` / `setMicrophoneMuted:completion:` | Microphone mute state and control (room layer required) |
@@ -46,6 +47,9 @@ With `videoContainer` set the built-in room layer runs automatically (TRTC is pr
 | `TCloudAvatarSessionUpdate` | class | Session update |
 | `TCloudAvatarLlmConfig` | class | LLM configuration |
 | `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | Idle motion configuration |
+| `TCloudAvatarVadConfig` | class | Voice activity detection (VAD) configuration |
+| `TCloudAvatarReferenceImage` | class | Single reference image entry |
+| `TCloudAvatarSwitchAvatarOptions` | class | Switch avatar options |
 
 ## 3. Initialization
 
@@ -69,13 +73,17 @@ Invalid parameters return `nil` (synchronous validation; no listener fires).
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Task-management authentication |
 | `persona` | NSString | Yes | Persona description, up to 5,000 UTF-8 characters |
-| `resourceId` | NSString | One of two | Generated avatar asset ID, from the "create avatar asset" interface's `ResourceId` |
-| `imageUrl` | NSString | One of two | Real-Time Avatar image URL, public `http(s)` |
+| `avatarResourceName` | NSString | One of three | Avatar resource name from the resource library (recommended) |
+| `resourceId` | NSString | One of three | Generated avatar asset ID (deprecated, still accepted), from the "create avatar asset" interface's `ResourceId` |
+| `imageUrl` | NSString | One of three | Real-Time Avatar image URL, public `http(s)` |
 | `welcomeMessage` | NSString | No | Opening-line instruction, up to 200 UTF-8 characters |
 | `idleMotion` | `TCloudAvatarIdleMotion *` | No | Idle motion configuration, see 3.2.2; `nil` omits it; applies only at creation time and cannot be changed while running |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | Speech model: `TCloudAvatarTtsModelQwenOmni` (`0`) / `TCloudAvatarTtsModelDoubao` (`1`); cannot change after creation |
-| `voiceId` | NSString | No | Preset voice name (from the platform voice library); one of voiceId / cloned voice is required at creation (the demo fills a recommended voice when empty) |
-| `voiceResourceId` | NSString | No | Cloned voice ID, from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceId` |
+| `voiceResourceName` | NSString | No | Voice resource name from the resource library (recommended); mutually exclusive with `voiceId` and `voiceResourceId` |
+| `voiceId` | NSString | No | Preset voice name (from the platform voice library); mutually exclusive with `voiceResourceName` (provide one of `voiceResourceName` / `voiceId` / `voiceResourceId` at creation) |
+| `voiceResourceId` | NSString | No | Cloned voice ID (deprecated, still accepted), from the "create cloned voice" interface's `ResourceId`; mutually exclusive with `voiceResourceName` |
+| `vad` | `TCloudAvatarVadConfig *` | No | Voice activity detection (VAD) configuration, see 3.2.3; applies only at creation time and cannot be changed while running |
+| `recording` | NSNumber | No | Whether to record the session (BOOL); defaults to `NO`; only available with hosted RTC (built-in room layer) |
 | `llmTemperature` | NSNumber | No | Sampling temperature `[0, 2)` |
 | `llmMaxTokens` | NSNumber | No | Max tokens per turn `[1, 65536]` |
 | `model` | NSString | No | Backend model: `TCloudAvatarModelAvatarVuV1` (`avatar_vu_v1`) / `TCloudAvatarModelAvatarVuV2` (`avatar_vu_v2`, default); defaults to `TCloudAvatarModelAvatarVuV2` when omitted; cannot change after creation |
@@ -87,7 +95,7 @@ Invalid parameters return `nil` (synchronous validation; no listener fires).
 | `videoFit` | `TCloudAvatarVideoFit` | No | Filling mode, defaults to `Fit` |
 | `callbackQueue` | dispatch_queue_t | No | Callback queue, defaults to main |
 
-Exactly one of `resourceId` and `imageUrl` must be set.
+Exactly one of `avatarResourceName`, `resourceId`, and `imageUrl` must be set; `voiceResourceName` is mutually exclusive with `voiceId` and `voiceResourceId`.
 
 **`region` values**
 
@@ -135,7 +143,29 @@ idleMotion.scheduling = scheduling;
 options.idleMotion = idleMotion;
 ```
 
-#### 3.2.3 TCloudAvatarRtcInfo
+#### 3.2.3 TCloudAvatarVadConfig
+
+Voice activity detection (VAD) configuration. **Applies only at task creation and cannot be changed while running.**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `mode` | `NSNumber *` | No | Turn detection mode: `@0` = filter back-channel/background (default); `@1` = barge-in |
+| `threshold` | `NSNumber *` | No | Noise suppression strength within `[0, 1]`; effective only when `mode == 0` |
+| `audioFinishDelayMs` | `NSNumber *` | No | Silence duration before responding (ms) within `[200, 6000]`; effective only when `mode == 0` |
+| `proactiveChatDelayMs` | `NSNumber *` | No | Proactive chat delay after silence (ms); `@0` = disabled (default), otherwise within `[500, 30000]` |
+
+```objc
+TCloudAvatarVadConfig *vad = [[TCloudAvatarVadConfig alloc] init];
+vad.mode = @0;
+vad.threshold = @0.5;
+vad.audioFinishDelayMs = @800;
+vad.proactiveChatDelayMs = @0;
+
+options.vad = vad;
+options.recording = @NO;
+```
+
+#### 3.2.4 TCloudAvatarRtcInfo
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -144,13 +174,13 @@ options.idleMotion = idleMotion;
 | `userSig` | NSString | Conditional | Task-management signature; required unless `userSigProvider` is set |
 | `userSigProvider` | block | Conditional | Signature provider, called before every request |
 
-#### 3.2.4 Return value
+#### 3.2.5 Return value
 
 | Type | Description |
 |---|---|
 | `TCloudAvatarClient` | The client; `nil` when parameters are invalid |
 
-#### 3.2.5 Example
+#### 3.2.6 Example
 
 ```objc
 TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"1400000000"
@@ -159,9 +189,9 @@ TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"14000000
 TCloudAvatarOptions *options = [[TCloudAvatarOptions alloc] initWithRtcInfo:rtc
                                                                     persona:@"You are Tina, warm and concise."
                                                                    ttsModel:TCloudAvatarTtsModelDoubao];
-options.imageUrl = @"https://example.com/avatar.png";
+options.avatarResourceName = @"<avatar-resource-name>"; // or options.imageUrl = @"https://example.com/avatar.png";
 options.welcomeMessage = @"Greet the user warmly";
-options.voiceId = @"Tina";
+options.voiceResourceName = @"<voice-resource-name>";   // or preset voice: options.voiceId = @"Tina";
 
 TCloudAvatarClient *client = [TCloudAvatar createAvatarClient:options];
 ```
@@ -200,15 +230,73 @@ Register listeners and the logger first, then call `start`. Receiving `Active` m
 
 ### 4.3 Session configuration
 
-`updateSession:` may combine persona (`persona`), voice (`voiceId` / `voiceResourceId`) and LLM (`llmConfig`: `temperature` / `maxTokens`) updates; `updatePersona:` and `updateVoice:` are shortcuts.
+`updateSession:` may combine persona (`persona`), voice (`voiceResourceName` / `voiceId` / `voiceResourceId`, where `voiceResourceName` is mutually exclusive with the other two and `voiceResourceId` is deprecated but still accepted), and LLM (`llmConfig`: `temperature` / `maxTokens`) updates; shortcuts are also provided:
+
+- `updatePersona:`: updates persona;
+- `updateVoice:`: switches to a preset voice;
+- `updateVoiceResourceName:`: switches to a voice resource name from the resource library (recommended);
+- `updateVoiceResourceId:`: switches to a cloned voice resource ID (deprecated, still accepted).
 
 ### 4.4 Switch avatar
+
+Use `switchAvatarWithOptions:` (with `TCloudAvatarSwitchAvatarOptions`) as the recommended form:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `avatarResourceName` | NSString | One of three | Target avatar resource name from the resource library (recommended) |
+| `imageUrl` | NSString | One of three | Target avatar image URL, public `http(s)` |
+| `videoResourceNames` | `NSArray<NSString *> *` | No | Transition video resource names (0~5 non-blank strings) |
+| `resourceId` | NSString | One of three | Legacy avatar asset ID (deprecated, still accepted), paired with `videos` |
+| `videos` | `NSArray<NSString *> *` | No | Legacy transition video URLs (1~10 public `http(s)` URLs) |
+
+```objc
+TCloudAvatarSwitchAvatarOptions *opt = [[TCloudAvatarSwitchAvatarOptions alloc] init];
+opt.avatarResourceName = @"<avatar-resource-name>";
+opt.videoResourceNames = @[@"<video-resource-1>"];
+[client switchAvatarWithOptions:opt];
+
+// Or switch by public image URL
+TCloudAvatarSwitchAvatarOptions *byUrl = [[TCloudAvatarSwitchAvatarOptions alloc] init];
+byUrl.imageUrl = @"https://example.com/avatar.png";
+[client switchAvatarWithOptions:byUrl];
+```
+
+The legacy `switchAvatar:videos:` method remains supported:
 
 ```objc
 [client switchAvatar:@"hy75HErx..." videos:@[@"https://example.com/avatar.mp4"]];
 ```
 
-`resourceId` is the avatar asset ID; at least one switch video is required and each must be a public `http(s)` URL.
+Exactly one target must be chosen from `avatarResourceName`, `imageUrl`, and legacy `resourceId`; **new fields (`avatarResourceName` / `imageUrl`) and legacy fields (`resourceId` / `videos`) cannot be mixed**.
+
+### 4.4.1 Reference images
+
+Apply or clear reference images while the task is running (both return `TCloudAvatarUpdateResult`, indicating local dispatch only):
+
+- `applyReferenceImages:(NSArray<TCloudAvatarReferenceImage *> *)images`: adds/applies **1~3** reference images;
+- `clearReferenceImages`: clears all reference images.
+
+Fields of `TCloudAvatarReferenceImage`:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `resourceName` | NSString | One of two | Image resource name from the resource library; mutually exclusive with `imageUrl` |
+| `imageUrl` | NSString | One of two | Public `http(s)` image URL; mutually exclusive with `resourceName` |
+| `imageId` | NSString | Yes | Stable identifier, 1–64 characters, unique within one request |
+| `sceneType` | NSString | Yes | Scene type: `TCloudAvatarRefImageSceneTypeHandheld` (`@"handheld"`) / `TCloudAvatarRefImageSceneTypeOutfit` (`@"outfit"`) / `TCloudAvatarRefImageSceneTypeBackground` (`@"background"`) |
+| `imageDescription` | NSString | No | Natural-language description, up to 1000 characters |
+
+```objc
+TCloudAvatarReferenceImage *ref = [[TCloudAvatarReferenceImage alloc] init];
+ref.resourceName = @"<image-resource-name>"; // or ref.imageUrl = @"https://example.com/item.png";
+ref.imageId = @"ref_1";
+ref.sceneType = TCloudAvatarRefImageSceneTypeOutfit;
+ref.imageDescription = @"Wear the jacket in the reference image";
+
+[client applyReferenceImages:@[ref]];
+// Clear all reference images
+[client clearReferenceImages];
+```
 
 ### 4.5 Reset pose
 
@@ -290,9 +378,9 @@ The camera is off by default. When enabled it is published to the room for video
 
 `Strict` (default) / `Off`. `Off` may still be raised to `Strict` by the server policy.
 
-### 5.5 Speech model, backend model, and resolution values
+### 5.5 Speech model, backend model, resolution, and reference-image scene values
 
-`TCloudAvatarTtsModelQwenOmni` (`0`) and `TCloudAvatarTtsModelDoubao` (`1`) are the speech model values; `TCloudAvatarModelAvatarVuV1` (`@"avatar_vu_v1"`) and `TCloudAvatarModelAvatarVuV2` (`@"avatar_vu_v2"`) are the backend model values; `TCloudAvatarResolution720p`, `TCloudAvatarResolution1080p` and `TCloudAvatarResolution2K` are the resolution values.
+`TCloudAvatarTtsModelQwenOmni` (`0`) and `TCloudAvatarTtsModelDoubao` (`1`) are the speech model values; `TCloudAvatarModelAvatarVuV1` (`@"avatar_vu_v1"`) and `TCloudAvatarModelAvatarVuV2` (`@"avatar_vu_v2"`) are the backend model values; `TCloudAvatarResolution720p`, `TCloudAvatarResolution1080p` and `TCloudAvatarResolution2K` are the resolution values; `TCloudAvatarRefImageSceneTypeHandheld` (`@"handheld"`), `TCloudAvatarRefImageSceneTypeOutfit` (`@"outfit"`), and `TCloudAvatarRefImageSceneTypeBackground` (`@"background"`) are the reference-image scene values.
 
 ## 6. Join information
 
@@ -318,4 +406,5 @@ The avatar's user ID is not part of the public contract; subscribe to the main v
 
 | Version | Release date | Changes |
 |---|---|---|
+| 1.6.0 | 2026-12-30 | **Resource-library avatar & voice parameters**: Added `avatarResourceName` / `voiceResourceName` (`TCloudAvatarOptions`, `TCloudAvatarSessionUpdate`); legacy `resourceId` / `voiceResourceId` are deprecated but still accepted.<br>**VAD & recording**: Added creation-time options `vad` (`TCloudAvatarVadConfig`: `mode` / `threshold` / `audioFinishDelayMs` / `proactiveChatDelayMs`) and `recording` (defaults to `NO`, hosted RTC only).<br>**Reference images & runtime voice switching**: Added `applyReferenceImages:` (`TCloudAvatarReferenceImage`, 1~3 images) / `clearReferenceImages`, and `updateVoiceResourceName:` for changing voice at runtime.<br>**Enhanced avatar switching**: Added `switchAvatarWithOptions:` (`TCloudAvatarSwitchAvatarOptions`) supporting `avatarResourceName` / `imageUrl` / `videoResourceNames` (0~5); legacy `switchAvatar:videos:` and `resourceId` + `videos` remain supported. |
 | 1.5.0 | 2026-12-22 | **Idle motion configuration**: Added `idleMotion` (`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`) with enable/disable toggle, random or intelligent recommendation, custom motion list (name, content, weight, scenario description), and interval/rest scheduling; applies only at task creation and cannot be changed while running.<br>**Backend model switching**: Added `model` (`TCloudAvatarModelAvatarVuV1` / `TCloudAvatarModelAvatarVuV2`, wire values `avatar_vu_v1` / `avatar_vu_v2`); iOS defaults to `avatar_vu_v2` and can explicitly switch back to the legacy model. |

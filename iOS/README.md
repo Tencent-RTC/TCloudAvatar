@@ -3,7 +3,7 @@
 # 实时虚拟人 iOS SDK · 交付包
 
 
-　版本：**1.5.0**
+　版本：**1.6.0**
 
 > 先读这一页。
 > 接入流程见 `docs/zh/集成文档.md`；接口参数、状态与错误码见 `docs/zh/API说明.md`。
@@ -44,10 +44,11 @@ pod 'TXLiteAVSDK_TRTC', :podspec => 'https://liteav.sdk.qcloud.com/pod/liteavsdk
 
 ```objc
 TCloudAvatarOptions *options = [[TCloudAvatarOptions alloc]
-    initWithRtcInfo:rtc persona:persona ttsProvider:TCloudAvatarTtsProviderDoubao];
-options.imageUri = imageUri;
-options.videoContainer = remoteView;      // UIView：设置后自动进房并渲染
-options.cameraContainer = cameraView;     // 可选：本地预览
+    initWithRtcInfo:rtc persona:persona ttsModel:TCloudAvatarTtsModelDoubao];
+options.avatarResourceName = avatarResourceName; // 或 options.imageUrl = imageUrl;
+options.voiceResourceName = voiceResourceName;   // 或 options.voiceId = voiceId;
+options.videoContainer = remoteView;             // UIView：设置后自动进房并渲染
+options.cameraContainer = cameraView;            // 可选：本地预览
 
 TCloudAvatarClient *client = [TCloudAvatar createAvatarClient:options];
 client.onStateChangeListener = ^(TCloudAvatarTaskState state, NSString *endReason) {

@@ -3,7 +3,7 @@
 # Real-Time Avatar SDK for iOS · Delivery package
 
 
-　Version: **1.5.0**
+　Version: **1.6.0**
 
 > Read this page first.
 > For the integration flow see `docs/en/Integration.md`; for parameters, states and error codes
@@ -47,10 +47,11 @@ pod 'TXLiteAVSDK_TRTC', :podspec => 'https://liteav.sdk.qcloud.com/pod/liteavsdk
 
 ```objc
 TCloudAvatarOptions *options = [[TCloudAvatarOptions alloc]
-    initWithRtcInfo:rtc persona:persona ttsProvider:TCloudAvatarTtsProviderDoubao];
-options.imageUri = imageUri;
-options.videoContainer = remoteView;      // UIView: enables join + rendering
-options.cameraContainer = cameraView;     // optional local preview
+    initWithRtcInfo:rtc persona:persona ttsModel:TCloudAvatarTtsModelDoubao];
+options.avatarResourceName = avatarResourceName; // or options.imageUrl = imageUrl;
+options.voiceResourceName = voiceResourceName;   // or options.voiceId = voiceId;
+options.videoContainer = remoteView;             // UIView: enables join + rendering
+options.cameraContainer = cameraView;            // optional local preview
 
 TCloudAvatarClient *client = [TCloudAvatar createAvatarClient:options];
 client.onStateChangeListener = ^(TCloudAvatarTaskState state, NSString *endReason) {

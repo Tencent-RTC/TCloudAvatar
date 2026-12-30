@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 384" width="680" height="384" role="img" aria-labelledby="t d">
+<title id="t">实时虚拟人的两条链路与两套凭证</title>
+<desc id="d">任务管理链路用 rtcInfo 的 userId 与 userSig 创建任务并等待开播，开播后产出 joinInfo；音视频链路用 joinInfo 的 token 进房，下行订阅虚拟人的画面与声音，上行推送麦克风让虚拟人听见用户。joinInfo 是两条链路唯一的交接点，两套凭证不能混用。</desc>
+<style>
+  .ttl{font:500 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#1F2329}
+  .sub{font:400 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#8A94A6}
+  .zone{font:400 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#8A94A6}
+  .cred{font:500 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#0B318F}
+  .tb{font:500 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#0B318F}
+  .sb{font:400 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#3B63B8}
+  .ta{font:500 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#7A4A00}
+  .sa{font:400 12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;fill:#9A6410}
+  .flow{fill:none;stroke:#A9B0BC;stroke-width:1.5;marker-end:url(#ah)}
+</style>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="#A9B0BC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+
+<text class="ttl" x="20" y="30">两条链路、两套凭证，joinInfo 是唯一交接点</text>
+
+<rect x="20" y="44" width="640" height="112" rx="14" fill="#F2F6FE" stroke="#D6E2F8" stroke-width="1"/>
+<text class="zone" x="36" y="65">① 任务管理 —— 始终由 SDK 负责</text>
+<text class="cred" x="644" y="65" text-anchor="end">凭证：rtcInfo.userId + userSig</text>
+
+<rect x="36" y="78" width="176" height="60" rx="9" fill="#FFFFFF" stroke="#C5D6F5" stroke-width="1"/>
+<text class="tb" x="52" y="102">创建任务</text>
+<text class="sb" x="52" y="122">createAvatarClient + start</text>
+
+<rect x="248" y="78" width="176" height="60" rx="9" fill="#FFFFFF" stroke="#C5D6F5" stroke-width="1"/>
+<text class="tb" x="264" y="102">云端建任务与房间</text>
+<text class="sb" x="264" y="122">房间由服务端创建</text>
+
+<rect x="460" y="78" width="184" height="60" rx="9" fill="#FFFFFF" stroke="#C5D6F5" stroke-width="1"/>
+<text class="tb" x="476" y="102">开播 Active</text>
+<text class="sb" x="476" y="122">joinInfo 此时才可用</text>
+
+<line class="flow" x1="212" y1="108" x2="246" y2="108"/>
+<line class="flow" x1="424" y1="108" x2="458" y2="108"/>
+
+<path class="flow" d="M552,138 C552,170 300,168 116,174 L116,224"/>
+<text class="sub" x="332" y="188" text-anchor="middle">joinInfo：appId / channelId / userId / token</text>
+
+<rect x="20" y="216" width="640" height="126" rx="14" fill="#FFF8EC" stroke="#F2E2C4" stroke-width="1"/>
+<text class="zone" x="36" y="238">② 音视频链路 —— SDK 托管 或 自行接管</text>
+<text class="cred" x="644" y="238" text-anchor="end" fill="#7A4A00">凭证：joinInfo.token</text>
+
+<rect x="36" y="250" width="150" height="74" rx="9" fill="#FFFFFF" stroke="#F0DCB8" stroke-width="1"/>
+<text class="ta" x="52" y="281">进房</text>
+<text class="sa" x="52" y="301">用 joinInfo 加入</text>
+
+<rect x="222" y="250" width="212" height="74" rx="9" fill="#FFFFFF" stroke="#F0DCB8" stroke-width="1"/>
+<text class="ta" x="238" y="275">下行：订阅虚拟人</text>
+<text class="sa" x="238" y="295">画面 + 声音，渲染给用户看</text>
+<text class="sa" x="238" y="313">自动发现，无需固定 userId</text>
+
+<rect x="470" y="250" width="174" height="74" rx="9" fill="#FFFFFF" stroke="#F0DCB8" stroke-width="1"/>
+<text class="ta" x="486" y="275">上行：麦克风</text>
+<text class="sa" x="486" y="295">让虚拟人听见用户</text>
+<text class="sa" x="486" y="313">双向对话的关键</text>
+
+<line class="flow" x1="186" y1="287" x2="220" y2="287"/>
+<line class="flow" x1="434" y1="287" x2="468" y2="287"/>
+
+<text class="sub" x="20" y="364">两套凭证不能混用：rtcInfo 只用于任务管理，joinInfo 只用于进房——这是接入时最高频的错误。</text>
+<text class="sub" x="20" y="380">虚拟人不是单向播放：用户要能被听见，所以麦克风上行是必做项，而非可选。</text>
+</svg>

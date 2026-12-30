@@ -1,7 +1,7 @@
 # 实时虚拟人 iOS SDK 接口文档
 
 
-> SDK 版本：1.5.0
+> SDK 版本：1.6.0
 > 适用平台：iOS（Objective-C / Swift 可调用）
 
 ## 1. 概述
@@ -20,8 +20,9 @@
 | `client.onStateChangeListener` | 状态监听 |
 | `client.onErrorListener` | 错误监听 |
 | `client.logger` | 诊断日志 |
-| `updateSession:` / `updatePersona:` / `updateVoice:` | 更新会话配置 |
-| `switchAvatar:videos:` / `resetPose` | 切换形象与复位 |
+| `updateSession:` / `updatePersona:` / `updateVoice:` / `updateVoiceResourceName:` | 更新会话配置（人设、音色、大模型参数） |
+| `switchAvatarWithOptions:` / `switchAvatar:videos:` / `resetPose` | 切换形象与复位 |
+| `applyReferenceImages:` / `clearReferenceImages` | 应用或清除参考图（手持物 / 换装 / 换背景） |
 | `sendText:action:` / `speak:` / `action:` / `interrupt` | 驱动实时虚拟人 |
 | `client.joinInfo` | 获取进房信息 |
 | `client.isMicrophoneMuted` / `setMicrophoneMuted:completion:` | 麦克风静音状态与控制（需启用房间层） |
@@ -47,6 +48,9 @@
 | `TCloudAvatarSessionUpdate` | class | 会话配置更新 |
 | `TCloudAvatarLlmConfig` | class | 大模型配置 |
 | `TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling` | class | 待机动作配置 |
+| `TCloudAvatarVadConfig` | class | 语音活动检测（VAD）配置 |
+| `TCloudAvatarReferenceImage` | class | 单张参考图配置 |
+| `TCloudAvatarSwitchAvatarOptions` | class | 切换形象参数 |
 
 ## 3. 初始化
 
@@ -70,13 +74,17 @@
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权信息 |
 | `persona` | NSString | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | NSString | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
-| `imageUrl` | NSString | 二选一 | 形象图地址，公网 `http(s)` |
+| `avatarResourceName` | NSString | 三选一 | 资源库中的实时虚拟人形象资源名（推荐） |
+| `resourceId` | NSString | 三选一 | 已生成实时虚拟人资产 ID（已废弃，仍兼容），填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
+| `imageUrl` | NSString | 三选一 | 形象图地址，公网 `http(s)` |
 | `welcomeMessage` | NSString | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `idleMotion` | `TCloudAvatarIdleMotion *` | 否 | 待机动作配置，见 3.2.2；`nil` 表示不配置，仅创建时生效，运行中不可修改 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | 语音模型，`TCloudAvatarTtsModelQwenOmni`（`0`）/ `TCloudAvatarTtsModelDoubao`（`1`），创建后不可修改 |
-| `voiceId` | NSString | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
-| `voiceResourceId` | NSString | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
+| `voiceResourceName` | NSString | 否 | 资源库中的音色资源名（推荐）；与 `voiceId`、`voiceResourceId` 互斥 |
+| `voiceId` | NSString | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceName` 互斥（创建时需提供 `voiceResourceName` / `voiceId` / `voiceResourceId` 之一） |
+| `voiceResourceId` | NSString | 否 | 克隆音色 ID（已废弃，仍兼容），填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceResourceName` 互斥 |
+| `vad` | `TCloudAvatarVadConfig *` | 否 | 语音活动检测（VAD）配置，见 3.2.3；仅创建时生效，运行中不可修改 |
+| `recording` | NSNumber | 否 | 是否开启会话录制（BOOL），默认 `NO`；仅托管 RTC（内置房间层）可开启 |
 | `llmTemperature` | NSNumber | 否 | 采样温度 `[0, 2)` |
 | `llmMaxTokens` | NSNumber | 否 | 单轮最大 token `[1, 65536]` |
 | `model` | NSString | 否 | 后端模型：`TCloudAvatarModelAvatarVuV1`（`avatar_vu_v1`）/ `TCloudAvatarModelAvatarVuV2`（`avatar_vu_v2`，默认）；不设置时默认使用 `TCloudAvatarModelAvatarVuV2`，创建后不可修改 |
@@ -88,7 +96,7 @@
 | `videoFit` | `TCloudAvatarVideoFit` | 否 | 画面填充方式，默认 `Fit` |
 | `callbackQueue` | dispatch_queue_t | 否 | 回调队列，默认主队列 |
 
-`resourceId` 与 `imageUrl` 必须且只能填写一个。
+`avatarResourceName`、`resourceId` 与 `imageUrl` 必须且只能填写一个；`voiceResourceName` 与 `voiceId`、`voiceResourceId` 互斥。
 
 **`region` 取值**
 
@@ -136,7 +144,29 @@ idleMotion.scheduling = scheduling;
 options.idleMotion = idleMotion;
 ```
 
-#### 3.2.3 TCloudAvatarRtcInfo
+#### 3.2.3 TCloudAvatarVadConfig
+
+语音活动检测（VAD）配置。**仅在创建任务时生效，任务运行中不可修改**。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `mode` | `NSNumber *` | 否 | 轮次判断模式：`@0` = 过滤背景声/附和（默认）；`@1` = 打断模式（barge-in） |
+| `threshold` | `NSNumber *` | 否 | 降噪抑制强度，取值范围 `[0, 1]`；仅 `mode == 0` 时生效 |
+| `audioFinishDelayMs` | `NSNumber *` | 否 | 说话结束静音判定时长（毫秒），取值范围 `[200, 6000]`；仅 `mode == 0` 时生效 |
+| `proactiveChatDelayMs` | `NSNumber *` | 否 | 静音后主动搭话延迟（毫秒）；`@0` 表示关闭（默认），开启时取值范围 `[500, 30000]` |
+
+```objc
+TCloudAvatarVadConfig *vad = [[TCloudAvatarVadConfig alloc] init];
+vad.mode = @0;
+vad.threshold = @0.5;
+vad.audioFinishDelayMs = @800;
+vad.proactiveChatDelayMs = @0;
+
+options.vad = vad;
+options.recording = @NO;
+```
+
+#### 3.2.4 TCloudAvatarRtcInfo
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -145,13 +175,13 @@ options.idleMotion = idleMotion;
 | `userSig` | NSString | 条件必填 | 任务管理鉴权签名；未提供 `userSigProvider` 时必填 |
 | `userSigProvider` | block | 条件必填 | 签名获取 block，每个请求前调用 |
 
-#### 3.2.4 返回参数
+#### 3.2.5 返回参数
 
 | 类型 | 说明 |
 |---|---|
 | `TCloudAvatarClient` | 实时虚拟人客户端；参数不合法时返回 `nil` |
 
-#### 3.2.5 示例
+#### 3.2.6 示例
 
 ```objc
 TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"1400000000"
@@ -160,9 +190,9 @@ TCloudAvatarRtcInfo *rtc = [[TCloudAvatarRtcInfo alloc] initWithAppId:@"14000000
 TCloudAvatarOptions *options = [[TCloudAvatarOptions alloc] initWithRtcInfo:rtc
                                                                     persona:@"你是甜甜 Tina，声音温暖亲切。"
                                                                    ttsModel:TCloudAvatarTtsModelDoubao];
-options.imageUrl = @"https://example.com/avatar.png";
+options.avatarResourceName = @"<avatar-resource-name>"; // 或使用 options.imageUrl = @"https://example.com/avatar.png";
 options.welcomeMessage = @"热情打招呼";
-options.voiceId = @"Tina";
+options.voiceResourceName = @"<voice-resource-name>";   // 或使用预设音色 options.voiceId = @"Tina";
 
 TCloudAvatarClient *client = [TCloudAvatar createAvatarClient:options];
 ```
@@ -201,15 +231,73 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 ### 4.3 会话配置
 
-`updateSession:` 可合并更新人设（`persona`）、音色（`voiceId` / `voiceResourceId`）与大模型配置（`llmConfig`：`temperature` / `maxTokens`）；也可分别调用 `updatePersona:` 与 `updateVoice:`。
+`updateSession:` 可合并更新人设（`persona`）、音色（`voiceResourceName` / `voiceId` / `voiceResourceId`，其中 `voiceResourceName` 与后两者互斥，`voiceResourceId` 已废弃仍兼容）与大模型配置（`llmConfig`：`temperature` / `maxTokens`）；也可分别调用快捷方法：
+
+- `updatePersona:`：更新人设；
+- `updateVoice:`：切换预设音色；
+- `updateVoiceResourceName:`：切换资源库中的音色资源名（推荐）；
+- `updateVoiceResourceId:`：切换克隆音色 ID（已废弃，仍兼容）。
 
 ### 4.4 切换形象
+
+推荐使用 `switchAvatarWithOptions:`（传入 `TCloudAvatarSwitchAvatarOptions`）：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `avatarResourceName` | NSString | 三选一 | 目标形象的资源库资源名（推荐） |
+| `imageUrl` | NSString | 三选一 | 目标形象图地址，公网 `http(s)` |
+| `videoResourceNames` | `NSArray<NSString *> *` | 否 | 过渡视频资源名列表（0~5 个非空字符串） |
+| `resourceId` | NSString | 三选一 | 旧版实时虚拟人资产 ID（已废弃，仍兼容），搭配 `videos` 使用 |
+| `videos` | `NSArray<NSString *> *` | 否 | 旧版过渡视频地址列表（1~10 个公网 `http(s)` 地址） |
+
+```objc
+TCloudAvatarSwitchAvatarOptions *opt = [[TCloudAvatarSwitchAvatarOptions alloc] init];
+opt.avatarResourceName = @"<avatar-resource-name>";
+opt.videoResourceNames = @[@"<video-resource-1>"];
+[client switchAvatarWithOptions:opt];
+
+// 或通过公网形象图 URL 切换
+TCloudAvatarSwitchAvatarOptions *byUrl = [[TCloudAvatarSwitchAvatarOptions alloc] init];
+byUrl.imageUrl = @"https://example.com/avatar.png";
+[client switchAvatarWithOptions:byUrl];
+```
+
+旧接口 `switchAvatar:videos:` 仍保持兼容：
 
 ```objc
 [client switchAvatar:@"hy75HErx..." videos:@[@"https://example.com/avatar.mp4"]];
 ```
 
-`resourceId` 是实时虚拟人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
+目标形象在 `avatarResourceName`、`imageUrl` 与旧 `resourceId` 中三选一；**新字段（`avatarResourceName` / `imageUrl`）与旧字段（`resourceId` / `videos`）不可混用**。
+
+### 4.4.1 参考图
+
+支持在任务运行中动态应用或清除参考图（均返回 `TCloudAvatarUpdateResult`，仅表示本地已下发，不同步返回渲染结果）：
+
+- `applyReferenceImages:(NSArray<TCloudAvatarReferenceImage *> *)images`：添加/应用 **1~3 张**参考图；
+- `clearReferenceImages`：清除全部参考图。
+
+`TCloudAvatarReferenceImage` 字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `resourceName` | NSString | 二选一 | 资源库中的图片资源名，与 `imageUrl` 互斥 |
+| `imageUrl` | NSString | 二选一 | 公网 `http(s)` 图片地址，与 `resourceName` 互斥 |
+| `imageId` | NSString | 是 | 稳定标识，1~64 字符，单次请求内唯一 |
+| `sceneType` | NSString | 是 | 场景类型：`TCloudAvatarRefImageSceneTypeHandheld`（`@"handheld"` 手持物）/ `TCloudAvatarRefImageSceneTypeOutfit`（`@"outfit"` 换装）/ `TCloudAvatarRefImageSceneTypeBackground`（`@"background"` 换背景） |
+| `imageDescription` | NSString | 否 | 自然语言描述，最长 1000 字符 |
+
+```objc
+TCloudAvatarReferenceImage *ref = [[TCloudAvatarReferenceImage alloc] init];
+ref.resourceName = @"<image-resource-name>"; // 或 ref.imageUrl = @"https://example.com/item.png";
+ref.imageId = @"ref_1";
+ref.sceneType = TCloudAvatarRefImageSceneTypeOutfit;
+ref.imageDescription = @"换上参考图中的外套";
+
+[client applyReferenceImages:@[ref]];
+// 清除全部参考图
+[client clearReferenceImages];
+```
 
 ### 4.5 复位
 
@@ -291,9 +379,9 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 `Strict`（默认）/ `Off`。`Off` 也可能被服务端策略抬高为 `Strict`。
 
-### 5.5 语音模型、后端模型与分辨率取值
+### 5.5 语音模型、后端模型、分辨率与参考图场景取值
 
-`TCloudAvatarTtsModelQwenOmni`（`0`）、`TCloudAvatarTtsModelDoubao`（`1`）为语音模型取值；`TCloudAvatarModelAvatarVuV1`（`@"avatar_vu_v1"`）、`TCloudAvatarModelAvatarVuV2`（`@"avatar_vu_v2"`）为后端模型取值；`TCloudAvatarResolution720p`、`TCloudAvatarResolution1080p`、`TCloudAvatarResolution2K` 为分辨率取值。
+`TCloudAvatarTtsModelQwenOmni`（`0`）、`TCloudAvatarTtsModelDoubao`（`1`）为语音模型取值；`TCloudAvatarModelAvatarVuV1`（`@"avatar_vu_v1"`）、`TCloudAvatarModelAvatarVuV2`（`@"avatar_vu_v2"`）为后端模型取值；`TCloudAvatarResolution720p`、`TCloudAvatarResolution1080p`、`TCloudAvatarResolution2K` 为分辨率取值；`TCloudAvatarRefImageSceneTypeHandheld`（`@"handheld"`）、`TCloudAvatarRefImageSceneTypeOutfit`（`@"outfit"`）、`TCloudAvatarRefImageSceneTypeBackground`（`@"background"`）为参考图场景取值。
 
 ## 6. 进房信息
 
@@ -319,4 +407,5 @@ client.logger = ^(NSString *message) { NSLog(@"[avatar] %@", message); };
 
 | 版本 | 发布日期 | 更新说明 |
 |---|---|---|
+| 1.6.0 | 2026-12-30 | **资源库形象与音色参数**：新增 `avatarResourceName` / `voiceResourceName`（`TCloudAvatarOptions`、`TCloudAvatarSessionUpdate`）；旧参数 `resourceId` / `voiceResourceId` 标记废弃但保持兼容。<br>**VAD 与录制**：新增创建参数 `vad`（`TCloudAvatarVadConfig`：`mode` / `threshold` / `audioFinishDelayMs` / `proactiveChatDelayMs`）与 `recording`（默认 `NO`，仅托管 RTC 可开启）。<br>**参考图与运行中换音色**：新增参考图操作 `applyReferenceImages:`（`TCloudAvatarReferenceImage`，1~3 张）/ `clearReferenceImages`，以及运行中更换音色 `updateVoiceResourceName:`。<br>**切换形象增强**：新增 `switchAvatarWithOptions:`（`TCloudAvatarSwitchAvatarOptions`），支持 `avatarResourceName` / `imageUrl` / `videoResourceNames`（0~5 个），旧的 `switchAvatar:videos:` 及 `resourceId` + `videos` 仍保持兼容。 |
 | 1.5.0 | 2026-12-22 | **待机动作配置**：新增 `idleMotion` 参数（`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`），支持开启/关闭、随机或智能推荐、自定义动作列表（名称、内容、权重、适用场景）以及动作间隔与静止时长配置；仅创建任务时生效，运行中不可修改。<br>**后端模型切换**：新增 `model` 参数（`TCloudAvatarModelAvatarVuV1` / `TCloudAvatarModelAvatarVuV2`，对应 `avatar_vu_v1` / `avatar_vu_v2`），iOS 默认使用 `avatar_vu_v2`，可显式切回旧版模型。 |
