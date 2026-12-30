@@ -1,7 +1,7 @@
 # 实时虚拟人 Android SDK 接口文档
 
 
-> SDK 版本：1.5.0
+> SDK 版本：1.6.0
 > 适用平台：Android（Java 8 / minSdk 21）
 
 ## 1. 概述
@@ -76,12 +76,16 @@ dependencies {
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | 是 | 任务管理鉴权信息 |
 | `persona` | String | 是 | 人设描述，最长 5,000 个 UTF-8 字符 |
-| `resourceId` | String | 二选一 | 已生成实时虚拟人资产 ID，填写「创建实时虚拟人资产」接口返回的 `ResourceId` |
-| `imageUrl` | String | 二选一 | 形象图地址，公网 `http(s)` |
+| `avatarResourceName` | String | 三选一 | 资源库中的实时虚拟人资源名（推荐） |
+| `resourceId` | String | 三选一 | 已生成实时虚拟人资产 ID（已废弃，仍兼容） |
+| `imageUrl` | String | 三选一 | 形象图地址，公网 `http(s)` |
 | `welcomeMessage` | String | 否 | 开场白指令，最长 200 个 UTF-8 字符 |
 | `ttsModel` | `TCloudAvatarTtsModel` | 是 | 语音模型，`TCloudAvatarTtsModel.QWEN_OMNI`（`0`）/ `TCloudAvatarTtsModel.DOUBAO`（`1`），创建后不可修改 |
-| `voiceId` | String | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceId` 二选一，创建时必须提供其中之一（示例页留空会自动填入推荐音色） |
-| `voiceResourceId` | String | 否 | 克隆音色 ID，填写「创建克隆音色」接口返回的 `ResourceId`；与 `voiceId` 二选一 |
+| `voiceResourceName` | String | 否 | 资源库中的声纹/音色资源名（推荐）；与 `voiceId`、`voiceResourceId` 互斥 |
+| `voiceId` | String | 否 | 预设音色名称（平台内置音色库）；与 `voiceResourceName` 互斥 |
+| `voiceResourceId` | String | 否 | 克隆音色 ID（已废弃，仍兼容）；与 `voiceResourceName` 互斥 |
+| `vad` | `TCloudAvatarVadConfig` | 否 | 说话结束与轮次判断参数（`mode` / `threshold` / `audioFinishDelayMs` / `proactiveChatDelayMs`） |
+| `recording` | Boolean | 否 | 是否开启录制，默认 `false`；仅托管 RTC 可开启 |
 | `llmTemperature` | Double | 否 | 采样温度 `[0, 2)` |
 | `llmMaxTokens` | Integer | 否 | 单轮最大 token `[1, 65536]` |
 | `model` | `TCloudAvatarModel` | 否 | 后端模型，`TCloudAvatarModel.AVATAR_VU_V1` / `TCloudAvatarModel.AVATAR_VU_V2`（默认）；不设置时默认使用 `AVATAR_VU_V2`，创建后不可修改 |
@@ -92,7 +96,7 @@ dependencies {
 | `cameraContainer` | `ViewGroup` | 否 | 本地摄像头预览容器；可为空（只发布不预览） |
 | `videoFit` | `TCloudAvatarVideoFit` | 否 | 画面填充方式，默认 `FIT` |
 
-`resourceId` 与 `imageUrl` 必须且只能填写一个。所有字段均可用同名 setter 设置，setter 返回 options 本身，支持链式调用。
+`avatarResourceName`、`resourceId` 与 `imageUrl` 必须且只能填写一个；`voiceResourceName` 与 `voiceId`、`voiceResourceId` 互斥。所有字段均可用同名 setter 设置，setter 返回 options 本身，支持链式调用。
 
 **`region` 取值**
 
@@ -167,7 +171,7 @@ client.start();
 
 ### 4.3 会话配置
 
-`updateSession(TCloudAvatarSessionUpdate)` 可合并更新人设（`persona`）、音色（`voiceId` / `voiceResourceId`）与大模型配置（`llmConfig`：`temperature` / `maxTokens`）；也可分别调用 `updatePersona(String)` 与 `updateVoice(String)`。
+`updateSession(TCloudAvatarSessionUpdate)` 可合并更新人设（`persona`）、音色（`voiceResourceName` / `voiceId` / `voiceResourceId`）与大模型配置（`llmConfig`：`temperature` / `maxTokens`）；也可分别调用 `updatePersona(String)`、`updateVoice(String)`、`updateVoiceResourceName(String)`。
 
 ### 4.4 切换形象
 
@@ -175,7 +179,24 @@ client.start();
 client.switchAvatar("hy75HErx...", Arrays.asList("https://example.com/avatar.mp4"));
 ```
 
-`resourceId` 是实时虚拟人资产 ID，切换视频至少一个且必须是公网 `http(s)` 地址。
+也支持新协议字段：
+
+```java
+client.switchAvatar(new TCloudAvatarSwitchAvatarOptions()
+        .setAvatarResourceName("<avatar-resource-name>")
+        .setVideoResourceNames(Arrays.asList("<video-resource-1>")));
+client.switchAvatar(new TCloudAvatarSwitchAvatarOptions()
+        .setImageUrl("https://example.com/avatar.png"));
+```
+
+目标形象在 `avatarResourceName`（推荐）/ `imageUrl` / 旧 `resourceId` 中三选一；新字段与旧版 `resourceId` / `videos` 不可混用。
+
+### 4.4.1 参考图
+
+- `applyReferenceImages(List<TCloudAvatarReferenceImage>)`：添加/应用参考图（1~3 张），每项需提供 `resourceName` 或 `imageUrl`（二选一）、`imageId`（1~64 字符、单次请求内唯一）、`sceneType`（`TCloudAvatarRefImageSceneType`：`HANDHELD` 手持物 / `OUTFIT` 换装 / `BACKGROUND` 换背景），可选 `description`（≤1000 字符）。
+- `clearReferenceImages()`：清除全部参考图。
+
+两者均返回 `TCloudAvatarUpdateResult`，只表示本地已下发，不同步返回渲染结果。
 
 ### 4.5 复位
 

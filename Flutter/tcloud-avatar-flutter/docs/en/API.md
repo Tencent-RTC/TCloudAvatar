@@ -1,6 +1,6 @@
 # Real-Time Avatar Flutter SDK · API Reference
 
-> SDK version: 1.5.0
+> SDK version: 1.6.0
 > Platforms: Flutter (Android / iOS)
 
 ## 1. Overview
@@ -47,13 +47,17 @@ TCloudAvatarOptions(
 |---|---|---|---|
 | `rtcInfo` | `TCloudAvatarRtcInfo` | Yes | Authentication |
 | `persona` | `String` | Yes | Persona, up to 5,000 characters |
-| `resourceId` | `String?` | One of | Asset-library avatar ID |
+| `avatarResourceName` | `String?` | One of | Resource-library avatar resource name (recommended) |
+| `resourceId` | `String?` | One of | Asset-library avatar ID (deprecated, still accepted) |
 | `imageUrl` | `String?` | One of | Public image URL |
 | `welcomeMessage` | `String?` | No | Opening instruction, up to 200 characters |
 | `idleMotion` | `TCloudAvatarIdleMotion?` | No | Idle-motion configuration; see 3.3. Omit to leave unconfigured; cannot be changed after creation |
 | `ttsModel` | `TCloudAvatarTtsModel` | Yes | `qwenOmni` (`0`) / `doubao` (`1`) |
-| `voiceId` | `String?` | One of | Built-in voice |
-| `voiceResourceId` | `String?` | One of | Cloned voice |
+| `voiceResourceName` | `String?` | No | Resource-library voice resource name (mutually exclusive with `voiceId` / `voiceResourceId`) |
+| `voiceId` | `String?` | No | Built-in voice |
+| `voiceResourceId` | `String?` | No | Cloned voice (deprecated, still accepted) |
+| `vad` | `TCloudAvatarVadConfig?` | No | VAD (voice activity / turn detection) configuration |
+| `recording` | `bool?` | No | Whether to record, defaults to `false`; only available with hosted RTC |
 | `llmTemperature` | `double?` | No | `[0, 2)` |
 | `llmMaxTokens` | `int?` | No | `[1, 65536]` |
 | `model` | `TCloudAvatarModel?` | No | Backend model: `avatarVuV1` (default) / `avatarVuV2`; omit to use server default, cannot be changed after creation |
@@ -64,8 +68,8 @@ TCloudAvatarOptions(
 
 Constraints:
 
-- Exactly one of `resourceId` / `imageUrl` must be provided;
-- At least one of `voiceId` / `voiceResourceId` must be provided;
+- Exactly one of `avatarResourceName` / `resourceId` / `imageUrl` must be provided;
+- `voiceResourceName` is mutually exclusive with `voiceId` / `voiceResourceId`; at least one of the three must be provided;
 - Invalid options throw `ArgumentError`.
 
 ### 3.2 TCloudAvatarRtcInfo
@@ -171,8 +175,12 @@ Returns synchronously without a network request. Only one active client is allow
 | `interrupt()` | Both | Interrupt current output |
 | `updatePersona(String persona)` | Both | Update the persona |
 | `updateVoice(String voiceId)` | Both | Switch to another voice of the same model |
-| `updateSession(TCloudAvatarSessionUpdate update)` | Both | Update persona / voice / cloned voice / LLM config in one request |
-| `switchAvatar(String resourceId, List<String> videoUrls)` | Both | Switch avatar |
+| `updateVoiceResourceName(String resourceName)` | Both | Switch to a voice resource name of the same model |
+| `updateSession(TCloudAvatarSessionUpdate update)` | Both | Update persona / voice / LLM config in one request |
+| `switchAvatar(String resourceId, List<String> videoUrls)` | Both | Switch avatar (legacy fields) |
+| `switchAvatarWithOptions(TCloudAvatarSwitchAvatarOptions options)` | Both | Switch avatar (`avatarResourceName` / `imageUrl` / `videoResourceNames`) |
+| `applyReferenceImages(List<TCloudAvatarReferenceImage> images)` | Both | Apply 1–3 reference images (`sceneType` is `TCloudAvatarRefImageSceneType.handheld` / `outfit` / `background`) |
+| `clearReferenceImages()` | Both | Clear all reference images |
 | `resetPose()` | Both | Reset pose |
 
 `TCloudAvatarSessionUpdate` requires at least one field; an empty update is rejected locally (`rejected`):
@@ -181,7 +189,8 @@ Returns synchronously without a network request. Only one active client is allow
 |---|---|
 | `persona` | Persona description |
 | `voiceId` | Preset voice name |
-| `voiceResourceId` | Cloned-voice resource ID |
+| `voiceResourceId` | Cloned-voice resource ID (deprecated, still accepted) |
+| `voiceResourceName` | Voice resource name (mutually exclusive with `voiceId` / `voiceResourceId`) |
 | `llmConfig` | `TCloudAvatarLlmConfig`: `temperature` in `[0, 2)`, `maxTokens` in `[1, 65536]` |
 
 Return value `TCloudAvatarUpdateResult`:

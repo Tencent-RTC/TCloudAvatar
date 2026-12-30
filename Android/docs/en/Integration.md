@@ -1,100 +1,72 @@
 # Real-Time Avatar Android SDK · Integration Guide
 
+> **Last updated**: 2026-12-30　　**SDK version**: 1.6.0　　**Applies to**: Android 5.0 (API 21) or later
 
-`tcloud-avatar-android` consists of two parts. Decide what each side owns before integrating:
+This guide is written for integration engineers and explains how to embed the real-time avatar
+capability into an Android app. For parameters, return values, states and error codes, see the
+**API reference** (`API.md`).
+
+---
+
+## 1. Overview
+
+The real-time avatar SDK produces a conversational digital human in the cloud and publishes its
+video and audio into an RTC room; the user's microphone goes upstream to the avatar, forming a
+**two-way conversation**.
+
+**Three things you need to provide**
+
+| Element | How to specify it | Notes |
+|---|---|---|
+| **Appearance** | `avatarResourceName` (resource library) / `imageUrl` (public image) | Pick one of the two |
+| **Voice** | `voiceResourceName` (resource library) / `voiceId` (built-in) | Pick one of the two; **must match the TTS model** |
+| **Persona** | `persona` | Shapes how the avatar speaks, up to 5,000 characters |
+
+**Two TTS models decide which drive commands are available**
+
+The model is set through `ttsModel` and **cannot be changed after creation**:
+
+| Command | `qwen_omni` | `doubao` | Meaning |
+|---|---|---|---|
+| `sendText` | Yes | — | Send text, the avatar composes its own reply (conversational) |
+| `speak` | — | Yes | Say exactly what you send (announcement) |
+| `action` | Yes | Yes | Drive a motion |
+| `interrupt` | Yes | Yes | Interrupt the current speech |
+
+Unsupported combinations return `Rejected` locally and no request is sent.
+
+### 1.1 The Full Real-Time Avatar Call Flow
+
+The SDK splits into two links, each with **its own credentials**, handed over through `joinInfo`:
 
 - **Task management**: create the real-time avatar task, wait until live, keep-alive, send commands, stop billing.
 - **Audio/video link**: join the RTC room, subscribe to the real-time avatar's video and audio, microphone uplink, rendering.
 
-Task management is always handled by the SDK. The audio/video link has two integration modes:
+![Two links and two credential sets](./assets/avatar-flow.svg)
 
-| Mode | Who owns the audio/video link | When to use |
+**Task management is always handled by the SDK.** The **audio/video link** has two integration modes,
+and the only difference is this: **do you want the SDK to join the room and render for you?**
+
+| Integration mode | How to enable it | When to use |
 |---|---|---|
-| **Mode A: built-in link integration** | The SDK's built-in room layer | You want an out-of-the-box integration |
-| **Mode B: self-built link integration** | Your own stack, using `getJoinInfo()` | You already have an RTC stack |
+| **SDK-managed** | Set `videoContainer` | You just want the avatar on screen, without touching the room or the microphone |
+| **Self-managed** | Leave `videoContainer` unset and build on `getJoinInfo()` | You already have an RTC stack, or need custom layouts or other members in the same room |
 
-## 1. Requirements
+> **⚠️ Never mix the two credential sets**: `rtcInfo` is only for task management, `joinInfo` only
+> for joining the room. This is the most common integration mistake — see 6.1.
 
-- Android minSdk 21, Java 8 syntax
-- Task management uses platform capabilities (JSON and networking) with no third-party dependencies
-- Runtime permissions: `RECORD_AUDIO` and `CAMERA` are requested by the host (Mode A only)
-
-### 1.1 Adding the SDK
-
-Use the aar from the delivery package:
-
-```gradle
-dependencies {
-    implementation files('libs/tcloud-avatar-android-release.aar')
-}
-```
-
-### 1.2 Real-time audio/video SDK
-
-The room layer needs TRTC, which the host declares; the SDK does not bundle it (not required in Mode B):
-
-```gradle
-dependencies {
-    implementation 'com.tencent.liteav:LiteAVSDK_TRTC:<your version>'
-}
-```
-
-`LiteAVSDK_TRTC` is published on Maven Central, so no extra repository is needed if `mavenCentral()` is already declared. However, Maven Central is often slow or unreachable from mainland China, so adding the Tencent Cloud mirror (which proxies Maven Central) is recommended:
-
-```gradle
-repositories {
-    maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }
-}
-```
-
-> With AGP 7.0+, declare repositories in `dependencyResolutionManagement` in `settings.gradle`.
-
-### 1.3 ProGuard / R8 configuration
-
-The SDK's AAR ships consumer ProGuard rules (merged automatically by the Android Gradle Plugin). Once your release build enables code shrinking and obfuscation, the SDK's public API is kept automatically — **no manual keep rules are required**.
-
-**Gradle configuration example**
-
-```gradle
-android {
-    buildTypes {
-        release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-    }
-}
-```
-
-With `minifyEnabled true` enabled (AGP uses R8 by default; legacy ProGuard is also supported), no changes to `proguard-rules.pro` are needed.
-
-**Notes**
-
-- Do not remove or override the AAR's consumer rules, and do not shrink or rename the public classes and interfaces under `com.tencent.cloudavatar` (such as `TCloudAvatar`, `TCloudAvatarClient`, `TCloudAvatarOptions`, `TCloudAvatarSessionUpdate`, `TCloudAvatarLlmConfig`, `TCloudAvatarIdleMotion`, the enums, and the listener interfaces).
-- If you use an unconventional integration flow (for example merging or repackaging the AAR yourself, or obfuscating the SDK separately), make sure those public classes and interfaces are kept. You can use:
-
-  ```proguard
-  -keep public class com.tencent.cloudavatar.* { public *; }
-  -keep public interface com.tencent.cloudavatar.* { *; }
-  ```
-
-- TRTC is a host dependency (not bundled in the AAR and provided by the host). The SDK already declares `-dontwarn com.tencent.trtc.**` and `-dontwarn com.tencent.rtmp.**`; projects that do not include TRTC will not fail to build, and projects using Mode A must provide the TRTC dependency themselves.
-- If you see `NoSuchMethodError`, `NoSuchFieldError`, or missing `com.tencent.cloudavatar.*` classes after enabling obfuscation, check: whether your custom `proguardFiles` prevents the AAR's consumer rules from taking effect; whether you added `-keep` / `-dontwarn` rules that conflict with the SDK; whether a repackaging tool strips the SDK's public classes.
-
-## 2. Integration Modes and Responsibilities
-
-### 2.1 Responsibilities
+### 1.2 Responsibilities and Hand-off Between the Two Links
 
 | | Task management | Audio/video link |
 |---|---|---|
 | What it does | Create the task, wait until live, keep-alive, commands, stop billing | Join the room, subscribe to the avatar's video and audio, microphone uplink, rendering, reconnection |
 | Credentials | `rtcInfo.userId` / `rtcInfo.userSig` | `getJoinInfo()`'s `userId` / `channelId` / `token` |
 | Available | After calling `start()` | After the state becomes `ACTIVE` |
-| Owned by | The SDK | Mode A: the SDK; Mode B: the integrator |
+| Owned by | The SDK | SDK-managed: the SDK; self-managed: you |
 
 The two credential sets must never be mixed. `getJoinInfo()` is the only hand-off point between them.
 
-### 2.2 Mode A: Built-in Link Integration
+#### Mode 1: SDK-managed
 
 Setting `videoContainer` enables the built-in room layer. After `ACTIVE`, the SDK automatically:
 
@@ -105,7 +77,7 @@ Setting `videoContainer` enables the built-in room layer. After `ACTIVE`, the SD
 
 `cameraContainer` sets the optional local camera preview.
 
-### 2.3 Mode B: Self-Built Link Integration
+#### Mode 2: Self-managed
 
 When `videoContainer` is not set, the SDK only handles task management:
 
@@ -115,17 +87,17 @@ When `videoContainer` is not set, the SDK only handles task management:
 
 After `ACTIVE`, read `getJoinInfo()` and handle joining, subscription, rendering, microphone uplink, and reconnection yourself.
 
-### 2.4 Choosing a Mode
+### 1.3 Choosing a Mode
 
 | Your situation | Recommendation |
 |---|---|
-| You only display the avatar and can let the SDK manage the room | Mode A |
-| You already have an RTC stack, room lifecycle, or rendering layer | Mode B |
-| You need to manage other members or custom layouts in the same room | Mode B |
+| You only display the avatar and can let the SDK manage the room and microphone | **SDK-managed** |
+| You already have an RTC stack, room lifecycle, or rendering layer | **Self-managed** |
+| You need to manage other members or custom layouts in the same room | **Self-managed** |
 
-### 2.5 Integration Sequence
+### 1.4 Integration Sequence
 
-#### 2.5.1 Mode A: Built-in Link Integration
+#### 1.4.1 SDK-managed
 
 ```mermaid
 sequenceDiagram
@@ -147,7 +119,7 @@ sequenceDiagram
     SDK-->>App: onStateChange(ENDED) (billing stops)
 ```
 
-#### 2.5.2 Mode B: Self-Built Link Integration
+#### 1.4.2 Self-managed
 
 ```mermaid
 sequenceDiagram
@@ -177,9 +149,101 @@ sequenceDiagram
     App->>TRTC: Release the room
 ```
 
-## 3. Built-in Link Integration (Mode A)
+### 1.5 Requirements
 
-### 3.1 Create and Wait
+| Item | Requirement |
+|---|---|
+| OS | Android 5.0 (API 21) or later |
+| Language | Java 8 syntax; callable directly from Kotlin |
+| Permissions | Runtime permissions `RECORD_AUDIO` and `CAMERA` are requested by the host (**SDK-managed** only) |
+| Network | Public internet access; the appearance image must be reachable by the service |
+| Third-party dependencies | **None** for task management (platform JSON and networking only); **SDK-managed** needs TRTC from the host |
+
+---
+
+## 2. Prerequisites
+
+| Item | Description |
+|---|---|
+| Service activation | No separate activation is required. A single task has a duration cap and is ended by the service when it expires; contact Tencent Cloud to enable a longer limit before you go live |
+| RTC application | You have created an application and obtained its **SDKAppID** and secret key, used to join the room and subscribe to the avatar.<br />**Important:** the application must be added to the Linux allowlist first; otherwise the avatar cannot join. Submit a ticket in the Tencent Cloud console or contact technical support to enable it |
+| Key safety | **The SecretKey is only for issuing `userSig` on your server — never ship it in the client** |
+| Appearance | `avatarResourceName` (resource library) / `imageUrl` (a **publicly reachable** `http(s)` image) — pick one of the two |
+| Voice | `voiceResourceName` / `voiceId` — pick one of the two, and it must match `ttsModel`. See the [voice list](VoiceList.md) |
+
+---
+
+## 3. Adding the SDK
+
+### 3.1 Adding the aar
+
+Use the aar from the delivery package:
+
+```gradle
+dependencies {
+    implementation files('libs/tcloud-avatar-android-release.aar')
+}
+```
+
+### 3.2 Real-time audio/video SDK
+
+The room layer needs TRTC, which the host declares; the SDK does not bundle it (not required when self-managed):
+
+```gradle
+dependencies {
+    implementation 'com.tencent.liteav:LiteAVSDK_TRTC:<your version>'
+}
+```
+
+`LiteAVSDK_TRTC` is published on Maven Central, so no extra repository is needed if `mavenCentral()` is already declared. However, Maven Central is often slow or unreachable from mainland China, so adding the Tencent Cloud mirror (which proxies Maven Central) is recommended:
+
+```gradle
+repositories {
+    maven { url 'https://mirrors.tencent.com/nexus/repository/maven-public' }
+}
+```
+
+> With AGP 7.0+, declare repositories in `dependencyResolutionManagement` in `settings.gradle`.
+
+### 3.3 ProGuard / R8 configuration
+
+The SDK's AAR ships consumer ProGuard rules (merged automatically by the Android Gradle Plugin). Once your release build enables code shrinking and obfuscation, the SDK's public API is kept automatically — **no manual keep rules are required**.
+
+**Gradle configuration example**
+
+```gradle
+android {
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+```
+
+With `minifyEnabled true` enabled (AGP uses R8 by default; legacy ProGuard is also supported), no changes to `proguard-rules.pro` are needed.
+
+**Notes**
+
+- Do not remove or override the AAR's consumer rules, and do not shrink or rename the public classes and interfaces under `com.tencent.cloudavatar` (such as `TCloudAvatar`, `TCloudAvatarClient`, `TCloudAvatarOptions`, `TCloudAvatarSessionUpdate`, `TCloudAvatarLlmConfig`, `TCloudAvatarIdleMotion`, the enums, and the listener interfaces).
+- If you use an unconventional integration flow (for example merging or repackaging the AAR yourself, or obfuscating the SDK separately), make sure those public classes and interfaces are kept. You can use:
+
+  ```proguard
+  -keep public class com.tencent.cloudavatar.* { public *; }
+  -keep public interface com.tencent.cloudavatar.* { *; }
+  ```
+
+- TRTC is a host dependency (not bundled in the AAR and provided by the host). The SDK already declares `-dontwarn com.tencent.trtc.**` and `-dontwarn com.tencent.rtmp.**`; projects that do not include TRTC will not fail to build, and projects that are **SDK-managed** must provide the TRTC dependency themselves.
+- If you see `NoSuchMethodError`, `NoSuchFieldError`, or missing `com.tencent.cloudavatar.*` classes after enabling obfuscation, check: whether your custom `proguardFiles` prevents the AAR's consumer rules from taking effect; whether you added `-keep` / `-dontwarn` rules that conflict with the SDK; whether a repackaging tool strips the SDK's public classes.
+
+## 4. Quick Start
+
+> See 1.2 and 1.3 for the responsibilities and how to choose.
+
+### 4.1 SDK-managed
+
+#### 4.1.1 Create and Wait
 
 ```java
 TCloudAvatarOptions options = new TCloudAvatarOptions()
@@ -210,7 +274,7 @@ Set listeners and logging before `start()`. `ACTIVE` means "live, ready to use".
 
 > **Overseas services must explicitly set** `.setRegion(TCloudAvatarRegion.GLOBAL)`; otherwise the mainland China backend is used.
 
-### 3.2 Joining, Subscription, and Media
+#### 4.1.2 Joining, Subscription, and Media
 
 With `videoContainer` set, on `ACTIVE` the SDK joins with the server-issued credentials, subscribes to the remote video, attaches it to the container, and starts the microphone automatically:
 
@@ -226,7 +290,7 @@ client.setOnStateChangeListener((state, endReason) -> {
 
 `setMicrophoneMuted` / `setCameraEnabled` queue until the room is ready, then execute. Reconnection and re-subscription are automatic.
 
-### 3.3 Drive the Real-Time Avatar
+#### 4.1.3 Drive the Real-Time Avatar
 
 ```java
 client.speak("Hello everyone, welcome to the stream");   // doubao (TCloudAvatarTtsModel.DOUBAO)
@@ -246,17 +310,17 @@ Capability matrix:
 
 Unsupported combinations return `REJECTED` locally without sending a request.
 
-### 3.4 Stop
+#### 4.1.4 Stop
 
 ```java
 client.stop();   // idempotent; observe the ENDED state for completion
 ```
 
-## 4. Self-Built Link Integration (Mode B)
+### 4.2 Self-managed
 
-### 4.1 JoinInfo Hand-off
+#### 4.2.1 JoinInfo Hand-off
 
-Leaving `videoContainer` unset selects Mode B. After `ACTIVE`, read the join information from `getJoinInfo()`:
+Leaving `videoContainer` unset selects **self-managed**. After `ACTIVE`, read the join information from `getJoinInfo()`:
 
 ```java
 TCloudAvatarJoinInfo rtc = client.getJoinInfo();
@@ -274,9 +338,9 @@ TCloudAvatarJoinInfo rtc = client.getJoinInfo();
 The user ID used by the real-time avatar is not part of the public contract; subscribe to the main video
 and audio streams that appear in the room.
 
-### 4.2 Responsibilities of the Self-Managed Link
+#### 4.2.2 What You Own When Self-Managed
 
-In Mode B, the integrator implements all of the following:
+When **self-managed**, you implement all of the following:
 
 - joining the room with `getJoinInfo()`;
 - subscribing to the avatar's video and audio;
@@ -286,22 +350,91 @@ In Mode B, the integrator implements all of the following:
 
 The SDK still owns task creation, keep-alive, commands, and stopping.
 
-### 4.3 Notes
+#### 4.2.3 Notes
 
 - `getJoinInfo()` is guaranteed to be available after `ACTIVE`; re-create the task after the join credential expires;
 - `JoinInfo` contains a join credential; do not log it or report it to monitoring;
-- Mode B provides no `setMicrophoneMuted` / `setCameraEnabled` or video rendering.
+- When self-managed the SDK provides no `setMicrophoneMuted` / `setCameraEnabled` or video rendering.
 
-## 5. Things You Must Know
+## 5. Main Interfaces
 
-1. **Keep-alive is vital.** The SDK sends a heartbeat every 5 seconds while live; the service ends the task and stops billing after 30 seconds without one.
-2. **Signatures expire.** If the session may outlive your `userSig`, use `setUserSigProvider`: it is called before every request and must return a **cached** current signature (do not perform network I/O in the callback).
-3. **Ending is not guaranteed when backgrounded.** The heartbeat timeout is the fallback; call `stop()` when moving to the background if you need an immediate end.
-4. **The voice must match the speech model.** On a mismatch, task creation still succeeds and speech fails silently; provide `voiceId` or a cloned `voiceResourceId` — one is required. Choose a voice that matches the model (the demo fills a recommended voice when empty). See [Voice List](VoiceList.md) for all available voice IDs.
-5. **Commands have no success receipt.** `ACCEPTED` only means "sent"; failures arrive asynchronously through `onError`.
-6. **Join credentials expire.** After `getJoinInfo().getTokenExpireAt()`, re-create the task.
+| Interface | Description |
+|---|---|
+| `TCloudAvatar.createAvatarClient(options)` | Creates the client; setting `videoContainer` selects **SDK-managed**, leaving it unset selects **self-managed** |
+| `client.start()` | Creates the task and waits until live; success is observed as `ACTIVE` |
+| `client.sendText(text, action)` | Conversational drive (`qwen_omni` only) |
+| `client.speak(text)` | Announcement drive (`doubao` only) |
+| `client.action(name)` / `client.interrupt()` | Drive a motion / interrupt the current speech |
+| `client.stop()` | Ends the task and stops billing, idempotent; completion is `ENDED` |
+| `client.setMicrophoneMuted(muted, callback)` | Microphone toggle (**SDK-managed** only) |
+| `client.setCameraEnabled(enabled, callback)` | Local camera toggle (**SDK-managed** only) |
 
-## 6. Errors and Events
+**Read-only methods**
+
+| Method | Description |
+|---|---|
+| `getTaskId()` | Task identifier |
+| `getJoinInfo()` | Join information; available after `ACTIVE`, the single hand-off point when self-managed |
+| `getRemainingSeconds()` | Seconds remaining; `0` before the stream is established |
+
+State and errors are delivered only through callbacks: `setOnStateChangeListener` and `setOnErrorListener`.
+
+---
+
+## 6. Best Practices
+
+### 6.1 The Two Credential Sets and Their Lifetimes
+
+Each link uses its own credentials and they **must never be mixed**:
+
+| Credentials | Used for | When they expire |
+|---|---|---|
+| `rtcInfo` `userId` + `userSig` | **Task management**: create, keep-alive, commands, stop | Keep-alive fails; the service ends the task and stops billing |
+| `joinInfo` `channelId` / `userId` / `token` | **Joining**: subscribe to the avatar, microphone uplink | After `tokenExpireAt` you must **create a new task** |
+
+When the session may outlive the `userSig`, switch to `userSigProvider`: the SDK calls it before
+every request — return the **cached** latest signature and **never start a network request inside
+the callback**.
+
+> **To keep your account secure, set the UserSig lifetime according to what your business needs.**
+> `joinInfo` carries a join credential — never log it or report it to monitoring.
+
+### 6.2 Matching Appearance and Voice
+
+**The voice must match the TTS model (`ttsModel`).** A mismatch does not fail task creation — the
+speech simply **fails silently**.
+
+- Provide either `voiceResourceName` or `voiceId` — the two are mutually exclusive;
+- When unsure, pick a voice that matches the model; see the [voice list](VoiceList.md);
+- An appearance passed through `imageUrl` must be a **publicly reachable** `http(s)` address.
+
+### 6.3 Billing and Ending
+
+- **Going live (`ACTIVE`) starts billing**; `createAvatarClient` only assembles the object.
+- **Keep-alive is the lifeline**: the SDK sends one every **5 seconds** after going live; the
+  service ends the task and stops billing if it receives none for **30 seconds**.
+- `stop()` is the only way to end the task and stop billing; it is idempotent and completes as `ENDED`.
+- **Going to the background does not guarantee the stop request is sent**: the keep-alive timeout is
+  the backstop. Call `stop()` explicitly if you need to end immediately.
+- A single task has a duration cap; the service ends it when `getRemainingSeconds()` reaches zero.
+
+### 6.4 Commands and Receipts
+
+`Accepted` only means the command was **dispatched**, not that it took effect; failures arrive
+asynchronously through `setOnErrorListener`. Do not resend just because no receipt arrived.
+
+---
+
+## 7. Error Codes
+
+| Code | Value | Retryable | Suggested action |
+|---|---|---|---|
+| `ServiceUnavailable` | 0 | Yes | The service is temporarily unavailable; retry later |
+| `SignatureInvalid` | 1 | No | Authentication failed: check the `userSig` validity, expiry and the device clock |
+| `InvalidRequest` | 2 | No | Invalid parameters: check the appearance URL and whether the voice matches the model |
+| `ConcurrencyLimit` | 3 | No | Too many concurrent tasks; end some and retry |
+| `ResourceUnavailable` | 4 | Yes | The resource is temporarily unavailable; retry later |
+| `SessionNotFound` | 5 | No | The task does not exist; it may have ended or been reclaimed — create a new one |
 
 ```java
 client.setOnErrorListener((message, error) -> {
@@ -322,12 +455,15 @@ client.setOnErrorListener((message, error) -> {
 
 `error.getDetail()` is for your own troubleshooting logs only; do not show it to end users.
 
-## 7. FAQ
+
+---
+
+## 8. FAQ
 
 **Q: The task is `ACTIVE`, but the screen shows nothing.**
 
-- Mode A: make sure the host includes TRTC and the container size is not zero; join failures are reported through `onError` as `SERVICE_UNAVAILABLE`.
-- Mode B: this SDK does not render; join and subscribe yourself with `getJoinInfo()`.
+- **SDK-managed**: make sure the host includes TRTC and the container size is not zero; join failures are reported through `onError` as `SERVICE_UNAVAILABLE`.
+- **Self-managed**: this SDK does not render; join and subscribe yourself with `getJoinInfo()`.
 
 **Q: `start()` stays in `INITIALIZING`?**
 
@@ -340,3 +476,17 @@ The task is not live yet. Send commands after `ACTIVE`; queue and retry `NOT_REA
 **Q: How do I avoid continuing billing after forgetting `stop()`?**
 
 The service stops billing before reclaiming the task after the heartbeat timeout. Still, call `stop()` when the `Activity` / `Fragment` is destroyed or moves to the background.
+
+---
+
+## 9. Changelog
+
+> The entries below were compiled from the commit history as an upgrade reference; for an exact
+> interface diff, refer to the delivery package of each version.
+
+| Date | Version | Notes |
+|---|---|---|
+| 2026-12-30 | 1.6.0 | Added the resource-library parameters `avatarResourceName` / `voiceResourceName`; added the creation parameters `vad` (voice activity detection) and `recording`; added the reference-image operations `applyReferenceImages` / `clearReferenceImages` and `updateVoiceResourceName` for changing the voice at runtime; `switchAvatar` supports the new fields `avatarResourceName` / `imageUrl` / `videoResourceNames`. |
+| 2026-12-16 | 1.5.0 | Create tasks support the `model` parameter (backend models `AVATAR_VU_V1` / `AVATAR_VU_V2`, default `AVATAR_VU_V2`); added idle-motion configuration `idleMotion` (`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`). |
+| 2026-11-26 | 1.4.1 | Unified behaviour across platforms: the built-in room layer is enabled only when `videoContainer` is set — otherwise the SDK never joins the room, plays audio or opens the microphone; added `joinInfo` as the single hand-off point when self-managed. |
+| 2026-11-25 | 1.4.0 | General availability: the global region moved to a dedicated backend; diagnostic logs carry a TaskId prefix plus the error code and RequestId. |

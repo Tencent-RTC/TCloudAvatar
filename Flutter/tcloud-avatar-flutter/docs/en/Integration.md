@@ -1,7 +1,8 @@
 # Real-Time Avatar Flutter SDK · Integration Guide
 
-> SDK version: 1.5.0
-> Platforms: Flutter (Android / iOS)
+> **Last updated**: 2026-12-30　　**SDK version**: 1.6.0　　**Applies to**: Flutter (Android / iOS)
+
+For parameters, return values, states and error codes, see the **API reference** (`API.md`).
 
 ## 1. Overview
 
@@ -17,20 +18,77 @@ The SDK provides task management, the realtime call client and the avatar
 render widget. The call UI is implemented by the host app. The bundled
 example app contains a complete 1:1 call page for reference.
 
-## 2. Integration Approaches: Responsibilities
+The SDK splits into two links, each with **its own credentials**, handed over through `joinInfo`:
 
-### 2.1 Responsibilities
+![Two links and two credential sets](./assets/avatar-flow.svg)
+
+> **⚠️ Never mix the two credential sets**: `rtcInfo` is only for task management, `joinInfo` only
+> for joining the room. This is the most common integration mistake — see 4.1.
+
+## 2. Prerequisites
+
+| Item | Description |
+|---|---|
+| Tencent Cloud account | Real-time avatar service activated |
+| SDKAppID | Real-time audio/video application ID |
+| SecretKey | Used **only on your server** to sign userSig; never ship it in the client |
+| Real-Time Avatar | Either the resource-library avatar name (`avatarResourceName`) or a public image URL (`imageUrl`) |
+| Voice | Either the resource-library voice name (`voiceResourceName`) or a built-in voice ID (`voiceId`) |
+| Flutter | 3.22 or later |
+| Dart | 3.4 or later |
+
+## 3. Requirements
+
+### 3.1 Android
+
+| Item | Requirement |
+|---|---|
+| minSdk | 21 or later |
+| compileSdk | 35 |
+| JDK | 17 |
+| Network | Access to Tencent Cloud services |
+
+Permissions:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+```
+
+`RECORD_AUDIO` must be requested at runtime. Camera permission is only needed for local video.
+
+### 3.2 iOS
+
+| Item | Requirement |
+|---|---|
+| Minimum iOS version | iOS 15.0 |
+| Xcode | 15 or later |
+| CocoaPods | Installed |
+
+Add the microphone usage description to `Info.plist`:
+
+```xml
+<key>NSMicrophoneUsageDescription</key>
+<string>Microphone is required for voice calls with the avatar</string>
+```
+
+Add `NSCameraUsageDescription` only if local camera video is used.
+
+## 4. Integration Approaches: Responsibilities
+
+### 4.1 Responsibilities
 
 | | Task management | Audio/video link |
 |---|---|---|
 | What it does | Create the task, wait until live, keep-alive, commands, stop billing | Join the room, subscribe to the avatar, publish the microphone, render, reconnect |
 | Credential | `rtcInfo.userId` / `rtcInfo.userSig` | `userId` / `channelId` / `token` from `joinInfo` |
 | Available | After `start()` | After the task state becomes `active` |
-| Owner | SDK | Mode A: SDK; Mode B: your app |
+| Owner | SDK | SDK-managed: the SDK; self-managed: your app |
 
 The two credentials are not interchangeable. `joinInfo` is the only hand-off point between them.
 
-### 2.2 Mode A: Built-in link integration (recommended)
+### 4.2 SDK-managed
 
 Use `TCloudAvatarRealtimeClient`. When `start()` completes, the SDK has already:
 
@@ -41,7 +99,7 @@ Use `TCloudAvatarRealtimeClient`. When `start()` completes, the SDK has already:
 
 Your app only prepares the options, places the render widget, and handles UI state.
 
-### 2.3 Mode B: Self-built link integration
+### 4.3 Self-managed
 
 Use `TCloudAvatarClient` without the render widget:
 
@@ -49,17 +107,17 @@ Use `TCloudAvatarClient` without the render widget:
 - it does not join the room, subscribe, render, or turn the microphone on;
 - once the task is `active`, read `joinInfo` and use your own real-time media stack to join, subscribe, render, and publish the microphone.
 
-### 2.4 How to choose
+### 4.4 How to choose
 
 | Your situation | Recommendation |
 |---|---|
-| You only need to display the avatar and are happy to let the SDK manage the room and microphone | Mode A |
-| You already have your own real-time media stack, room lifecycle, or rendering layer | Mode B |
-| You need other members in the same room or a custom layout | Mode B |
+| You only need to display the avatar and are happy to let the SDK manage the room and microphone | **SDK-managed** |
+| You already have your own real-time media stack, room lifecycle, or rendering layer | **Self-managed** |
+| You need other members in the same room or a custom layout | **Self-managed** |
 
-### 2.5 Access sequence
+### 4.5 Integration sequence
 
-#### 2.5.1 Mode A: built-in link integration
+#### 4.5.1 SDK-managed
 
 ```mermaid
 sequenceDiagram
@@ -82,7 +140,7 @@ sequenceDiagram
     SDK-->>App: taskState = ended (billing stops)
 ```
 
-#### 2.5.2 Mode B: self-built link integration
+#### 4.5.2 Self-managed
 
 ```mermaid
 sequenceDiagram
@@ -112,63 +170,13 @@ sequenceDiagram
     App->>RTC: Release the room
 ```
 
-## 3. Prerequisites
-
-| Item | Description |
-|---|---|
-| Tencent Cloud account | Real-time avatar service activated |
-| SDKAppID | Real-time audio/video application ID |
-| SecretKey | Used **only on your server** to sign userSig; never ship it in the client |
-| Real-Time Avatar | An asset-library resource ID (`resourceId`) or a public image URL (`imageUrl`) |
-| Voice | A built-in voice ID (`voiceId`) or a cloned voice ID (`voiceResourceId`) |
-| Flutter | 3.22 or later |
-| Dart | 3.4 or later |
-
-## 4. Requirements
-
-### 4.1 Android
-
-| Item | Requirement |
-|---|---|
-| minSdk | 21 or later |
-| compileSdk | 35 |
-| JDK | 17 |
-| Network | Access to Tencent Cloud services |
-
-Permissions:
-
-```xml
-<uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-<uses-permission android:name="android.permission.RECORD_AUDIO" />
-```
-
-`RECORD_AUDIO` must be requested at runtime. Camera permission is only needed for local video.
-
-### 4.2 iOS
-
-| Item | Requirement |
-|---|---|
-| Minimum iOS version | iOS 15.0 |
-| Xcode | 15 or later |
-| CocoaPods | Installed |
-
-Add the microphone usage description to `Info.plist`:
-
-```xml
-<key>NSMicrophoneUsageDescription</key>
-<string>Microphone is required for voice calls with the avatar</string>
-```
-
-Add `NSCameraUsageDescription` only if local camera video is used.
-
 ## 5. Adding the SDK
 
 ### 5.1 Dependency
 
 ```yaml
 dependencies:
-  tcloud_avatar: ^1.5.0
+  tcloud_avatar: ^1.6.0
 ```
 
 For private repositories or delivered packages, follow the delivery instructions for the dependency source.
@@ -253,9 +261,9 @@ final options = TCloudAvatarOptions(
 | `rtcInfo.userId` | Yes | Auth identity, 1–32 letters, digits, `_`, `-` |
 | `rtcInfo.userSig` | Yes | userSig signed by your server |
 | `persona` | Yes | Persona description, up to 5,000 characters |
-| `resourceId` / `imageUrl` | One of them | Asset-library ID or public image URL |
+| `avatarResourceName` / `imageUrl` | One of the two | Resource-library name or public image URL |
 | `ttsModel` | Yes | `qwenOmni` (chat) or `doubao` (speak) |
-| `voiceId` / `voiceResourceId` | One of them | Voice; must match `ttsModel` |
+| `voiceResourceName` / `voiceId` | One of the two | Voice; must match `ttsModel` |
 | `welcomeMessage` | No | Opening instruction, up to 200 characters |
 | `idleMotion` | No | Idle-motion configuration (`TCloudAvatarIdleMotion`); creation time only |
 | `llmTemperature` | No | `[0, 2)` |
@@ -300,7 +308,7 @@ final options = TCloudAvatarOptions(
 
 ## 8. Starting the Call
 
-This section covers Mode A (built-in link integration).
+This section covers the **SDK-managed** approach.
 
 ### 8.1 Request permission
 
@@ -363,11 +371,11 @@ Always call these on page disposal, back navigation, or error exit to avoid cont
 The bundled example app demonstrates two integration styles:
 
 - **Realtime example**: a complete 1:1 call page with permission handling, state display, mute, speaker, interrupt, and hang-up.
-- **Self-built link integration example**: uses only `TCloudAvatarClient` to create and manage the task, then automatically joins and renders the room with TRTC using `JoinInfo`. Ending the task leaves the room and stops billing. This is intended for customers who already have their own real-time media stack.
+- **Self-managed example**: uses only `TCloudAvatarClient` to create and manage the task, then automatically joins and renders the room with TRTC using `JoinInfo`. Ending the task leaves the room and stops billing. This is intended for customers who already have their own real-time media stack.
 
 ## 9. Advanced: Task Management
 
-This section covers Mode B (self-built link integration). To integrate your own real-time media stack, use the task-management API to obtain the join information:
+This section covers the **self-managed** approach. To integrate your own real-time media stack, use the task-management API to obtain the join information:
 
 ```dart
 final client = TCloudAvatarClient.createAvatarClient(options);
@@ -442,6 +450,21 @@ Confirm `platform :ios, '15.0'`, run `pod install`, and configure the real-time 
 
 ## 14. Version and Support
 
-- Current version: 1.5.0
+- Current version: 1.6.0
 - Platforms: Android, iOS
 - Support: Tencent Cloud console ticket
+
+---
+
+## 15. Changelog
+
+> The entries below were compiled from the commit history as an upgrade reference; for an exact
+> interface diff, refer to the delivery package of each version.
+
+| Date | Version | Notes |
+|---|---|---|
+| 2026-12-30 | 1.6.0 | Added the resource-library parameters `avatarResourceName` / `voiceResourceName`; added the creation parameters `vad` (voice activity detection) and `recording`; added the reference-image operations `applyReferenceImages` / `clearReferenceImages` and `updateVoiceResourceName` for changing the voice at runtime; `switchAvatar` supports the new fields `avatarResourceName` / `imageUrl` / `videoResourceNames`. |
+| 2026-12-16 | 1.5.0 | Create tasks support the `model` parameter (backend models `AVATAR_VU_V1` / `AVATAR_VU_V2`, default `AVATAR_VU_V2`); added idle-motion configuration `idleMotion` (`TCloudAvatarIdleMotion` / `TCloudAvatarMotion` / `TCloudAvatarMotionScheduling`). |
+| 2026-11-26 | 1.4.1 | Unified behaviour across platforms: the built-in room layer is enabled only when the render widget is used — otherwise the SDK never joins the room, plays audio or opens the microphone; added `joinInfo` as the single hand-off point when self-managed. |
+| 2026-11-25 | 1.4.0 | General availability: the global region moved to a dedicated backend; diagnostic logs carry a TaskId prefix plus the error code and RequestId. |
+
