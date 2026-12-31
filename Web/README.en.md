@@ -1,3 +1,5 @@
+English | [简体中文](./README.md)
+
 # Real-Time Avatar Web SDK · Delivery Package
 
 
